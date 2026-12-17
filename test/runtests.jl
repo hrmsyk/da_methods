@@ -83,3 +83,4 @@ const x0 = forecast(m, [1.0, 3.0, 5.0], 500)   # アトラクタ上の点
         @test ensemble_spread(E) ≈ sqrt(mean([2.0, 0.0, 0.0]))
     end
 end
+include("test_methods.jl")
