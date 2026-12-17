@@ -1,0 +1,118 @@
+# 双子実験（identical twin experiment）の枠組み
+
+"""
+    LinearObs(H, R)
+
+線形観測演算子 `H`（ny×nx）と観測誤差共分散 `R`（ny×ny）。
+"""
+struct LinearObs{TH<:AbstractMatrix,TR<:AbstractMatrix}
+    H::TH
+    R::TR
+end
+
+"""
+    LinearObs(nx; idx=1:nx, σo=1.0)
+
+状態の成分 `idx` を誤差標準偏差 `σo` で直接観測する観測演算子。
+"""
+function LinearObs(nx::Integer; idx=1:nx, σo::Real=1.0)
+    H = Matrix{Float64}(I, nx, nx)[collect(idx), :]
+    R = Matrix{Float64}(σo^2 * I, length(idx), length(idx))
+    return LinearObs(H, R)
+end
+
+obs_dim(o::LinearObs) = size(o.H, 1)
+observe(o::LinearObs, x) = o.H * x
+
+"""
+    TwinExperiment
+
+双子実験の設定と、真値・観測のデータ一式。
+
+- `model`        : 予報モデル
+- `obs`          : 観測演算子と観測誤差
+- `nsteps`       : 同化期間のモデルステップ数
+- `obs_interval` : 観測間隔（モデルステップ数）
+- `xt`           : 真値 3×(nsteps+1)（1 列目が初期時刻）
+- `obs_steps`    : 観測のあるステップ番号（0 始まり）
+- `yo`           : 観測 ny×(観測回数)
+- `xb0`          : 初期時刻の第一推定値（真値に誤差を加えたもの）
+- `σb0`          : `xb0` の誤差標準偏差
+"""
+struct TwinExperiment{M,O}
+    model::M
+    obs::O
+    nsteps::Int
+    obs_interval::Int
+    xt::Matrix{Float64}
+    obs_steps::Vector{Int}
+    yo::Matrix{Float64}
+    xb0::Vector{Float64}
+    σb0::Float64
+end
+
+"""
+    make_twin(model; nsteps=2000, obs_interval=8, obs=LinearObs(state_dim(model)),
+              spinup=1000, x_init=[1.0, 3.0, 5.0], σb0=1.0, rng=Xoshiro(0))
+
+双子実験のデータを作る。`x_init` から `spinup` ステップ積分してアトラクタ上に乗せた点を
+真値の初期値とし、`nsteps` ステップの真値軌道と `obs_interval` ごとの観測を生成する。
+観測は真値に N(0, R) の誤差を加えたもの。
+"""
+function make_twin(model; nsteps::Integer=2000, obs_interval::Integer=8,
+                   obs::LinearObs=LinearObs(state_dim(model)),
+                   spinup::Integer=1000, x_init=[1.0, 3.0, 5.0],
+                   σb0::Real=1.0, rng::AbstractRNG=Xoshiro(0))
+    x0 = forecast(model, x_init, spinup)
+    xt = trajectory(model, x0, nsteps)
+    obs_steps = collect(obs_interval:obs_interval:nsteps)
+    Lr = cholesky(Symmetric(obs.R)).L
+    yo = reduce(hcat, (observe(obs, xt[:, k + 1]) + Lr * randn(rng, obs_dim(obs)) for k in obs_steps))
+    xb0 = xt[:, 1] + σb0 * randn(rng, state_dim(model))
+    return TwinExperiment(model, obs, Int(nsteps), Int(obs_interval), xt, obs_steps, yo, xb0, Float64(σb0))
+end
+
+# ------------------------------------------------------------------
+# 同化手法の共通インターフェース
+# ------------------------------------------------------------------
+
+"""
+    DAMethod
+
+データ同化手法の抽象型。各手法は `assimilate(method, exp::TwinExperiment; rng)` を実装し、
+`DAResult` を返す。
+"""
+abstract type DAMethod end
+
+"""
+    DAResult
+
+同化結果。
+
+- `xa`      : 解析（または予報→解析を繋いだ推定値）の軌道 3×(nsteps+1)
+- `spread`  : アンサンブル系手法のスプレッド（各時刻）。それ以外は空
+- `elapsed` : 計算時間 [s]
+- `info`    : 手法固有の追加情報
+"""
+struct DAResult
+    method::String
+    xa::Matrix{Float64}
+    spread::Vector{Float64}
+    elapsed::Float64
+    info::Dict{Symbol,Any}
+end
+
+DAResult(method, xa; spread=Float64[], elapsed=NaN, info=Dict{Symbol,Any}()) =
+    DAResult(method, xa, spread, elapsed, info)
+
+"""
+    FreeRun()
+
+同化を行わず、第一推定値からモデルを積分するだけの基準実験。
+"""
+struct FreeRun <: DAMethod end
+
+function assimilate(::FreeRun, exp::TwinExperiment; rng::AbstractRNG=Xoshiro(1))
+    t = @elapsed xa = trajectory(exp.model, exp.xb0, exp.nsteps)
+    return DAResult("FreeRun", xa; elapsed=t)
+end
