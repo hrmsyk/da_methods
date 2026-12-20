@@ -54,6 +54,10 @@ ForwardDiff の Dual 数もそのまま通る。
 """
 function var4d_cost(w::Var4DWindow, x0)
     X = trajectory(w.model, x0, w.nsteps)
+    # 直線探索の試行点で解が発散した（ソルバーが途中で止まった）ときは J = ∞ として退ける
+    if size(X, 2) < w.nsteps + 1 || !all(isfinite, X)
+        return zero(eltype(X)) + Inf
+    end
     db = x0 - w.xb
     J = dot(db, w.Binv * db) / 2
     for (j, s) in enumerate(w.obs_steps)
@@ -75,12 +79,12 @@ function var4d_gradient_adjoint(w::Var4DWindow, x0)
     state(s) = s == w.nsteps ? xend : xs[s + 1]   # x_s
     # 観測ステップ → 観測番号
     objs = Dict(s => j for (j, s) in enumerate(w.obs_steps))
-    λ = zero(SVector{3,Float64})
+    λ = to_state(m, zeros(state_dim(m)))
     for s in w.nsteps:-1:1
         if haskey(objs, s)
             j = objs[s]
             d = w.yo[:, j] - w.obs.H * state(s)
-            λ -= SVector{3}(w.obs.H' * (w.Rinv * d))
+            λ -= to_state(m, w.obs.H' * (w.Rinv * d))
         end
         λ = adj_step(m, xs[s], λ)                 # x_{s-1} まわりの随伴
     end

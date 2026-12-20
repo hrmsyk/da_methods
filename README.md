@@ -1,6 +1,6 @@
 # da_methods
 
-Lorenz-63 モデルを対象に、各種データ同化手法を Julia で実装・比較するパッケージ（`DAMethods.jl`）です。
+Lorenz-63、Lorenz-96、2 スケール Lorenz-96 モデルを対象に、各種データ同化手法を Julia で実装・比較するパッケージ（`DAMethods.jl`）です。
 
 [![CI](https://github.com/hrmsyk/da_methods/actions/workflows/CI.yml/badge.svg)](https://github.com/hrmsyk/da_methods/actions/workflows/CI.yml)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/00_quickstart.ipynb)
@@ -47,6 +47,27 @@ res = assimilate(FreeRun(), exp)
 mean_rmse(res, exp)
 ```
 
+## モデル
+
+| モデル | コンストラクタ | 状態次元 | 主なパラメータ |
+|---|---|---|---|
+| Lorenz-63 | `Lorenz63(; σ=10, ρ=28, β=8/3, dt=0.01)` | 3 | |
+| Lorenz-96 | `Lorenz96(; n=40, F=8, dt=0.05)` | `n` | `F`：外力（F ≳ 8 でカオス的） |
+| 2 スケール Lorenz-96 | `Lorenz96TwoScale(; K=8, J=32, F=20, h=1, c=10, b=10, dt=0.005)` | K + K·J | `c`：時間スケール比、`h`：結合の強さ |
+
+どのモデルも同じ関数（`forecast`, `trajectory`, `tl_forecast`, `adj_forecast`, `make_twin`, 全同化手法）で扱えます。
+新しいモデルは `AbstractModel` のサブタイプとして `state_dim`, `params`, `rhs`, `jacobian`, `to_state`, `default_x0` を定義すれば使えます（`src/models/common.jl` 参照）。
+
+真値を 2 スケールモデルで作り、遅い変数だけを観測して 1 スケールの L96 で予報する「モデル誤差のある」双子実験：
+
+```julia
+truth = Lorenz96TwoScale(K=8, J=32, F=20.0)       # dt=0.005
+model = Lorenz96(n=8, F=20.0, dt=0.05)             # 予報モデル（速い変数を無視）
+exp = make_twin(model; truth_model=truth, nsteps=400, obs_interval=1, obs=LinearObs(8; σo=1.0))
+exp.xt        # 予報モデルの空間（X のみ）での真値
+exp.xt_full   # 速い変数 Y も含む真値
+```
+
 ## 同化手法
 
 | 手法 | コンストラクタ | 主なパラメータ |
@@ -72,18 +93,65 @@ end
 `gradient=:zygote` を使うときは、先に `using SciMLSensitivity, Zygote` を実行してください（拡張モジュールとして読み込まれます）。
 SciMLSensitivity はインストールとプリコンパイルに 10 分程度かかるので、Colab で使わない場合は読み込む必要はありません。
 
+## 可視化と比較
+
+### 作図関数（Plots.jl）
+
+`using Plots` すると作図関数が使えるようになります（拡張モジュール。本体の依存には入れていません）。
+どのモデル・どの手法の結果にも同じ関数で使えます。手法ごとの色は固定です（`method_color`）。
+
+```julia
+using DAMethods, Plots
+m   = Lorenz96()
+exp = make_twin(m; nsteps=600, obs_interval=1, obs=LinearObs(40; idx=1:2:40, σo=1.0))
+Bc  = climatology_cov(m)
+res = compare(exp, [FreeRun(), ThreeDVar(0.1Bc), EKF(inflation=1.05),
+                    ETKF(m=20, inflation=1.08), LETKF(m=20, inflation=1.05, loc_radius=4.0)])
+
+summary_table(exp, res; skip=100)                 # 平均 RMSE・スプレッド・計算時間
+plot_timeseries(exp, res; vars=[1, 2], tspan=(0, 10))   # 変数ごとの時系列（真値・観測・推定値）
+plot_error(exp, res; window=5, logscale=true)      # RMSE（実線）とスプレッド（破線）の時間変化
+plot_phase(exp, res; vars=(1, 3))                  # 相平面（L63 ならバタフライ）
+plot_hovmoller(exp, res[end]; kind=:error)         # 時間×変数のヒートマップ（:truth, :estimate, :error）
+plot_summary(exp, res; skip=100)                   # 精度と計算時間の棒グラフ
+plot_dashboard(exp, res; skip=100)                 # 上の図を 1 枚にまとめたもの
+```
+
+ラベルは英語が既定です（Plots の GR バックエンドの既定フォントには日本語の字形がないため）。
+日本語フォントを使える環境では `set_plot_language(:ja)` で日本語にできます。
+
+### 比較ビューア（ブラウザ）
+
+`viz/index.html` は、モデル・パラメータ・変数・手法を切り替えて結果を見比べるページです。
+時系列、RMSE の時間変化、精度と計算時間、パラメータを変えたときの平均 RMSE、Hovmöller 図（L63 は相平面）、数値の表を表示します。
+データは次のスクリプトで作ります（3 モデル × 約 30 設定 × 8 手法、2 分程度）。
+
+```bash
+julia --project=. scripts/viz/export_viz.jl      # viz/data/ に JSON を書き出す
+cd viz && python3 -m http.server 8000            # http://localhost:8000 を開く
+```
+
+設定や手法のパラメータは `scripts/viz/export_viz.jl` の先頭のシナリオ定義で変えられます。
+手法のパラメータは手で選んだ値で、1 シードの結果です。調整済み・多数シードでの比較はステップ 3 の実験スクリプトで行います。
+
 ## 構成
 
 ```
 src/
   DAMethods.jl         モジュール本体
-  models/lorenz63.jl   Lorenz-63 モデル（OrdinaryDiffEq.jl で積分、既定は固定ステップ RK4）
+  models/common.jl     モデル共通の時間積分（OrdinaryDiffEq.jl、既定は固定ステップ RK4）
+  models/lorenz63.jl   Lorenz-63 モデル
+  models/lorenz96.jl   Lorenz-96 モデル
+  models/lorenz96_2scale.jl  2 スケール Lorenz-96 モデル
   models/tangent.jl    接線形・随伴モデル（RK4 を離散的に微分）と自動微分による伝播行列
+  viz.jl               比較の補助関数と作図関数の宣言
   twin.jl              双子実験（真値・観測の生成）と同化手法の共通インターフェース
   metrics.jl           RMSE・スプレッド
   methods/             同化手法（common, var3d, var4d, ekf, enkf, pf）
-ext/                   SciMLSensitivity + Zygote による 4D-Var 勾配（拡張モジュール）
-test/runtests.jl       テスト（test_ext.jl は拡張のテスト）
+ext/                   拡張モジュール：SciMLSensitivity + Zygote による 4D-Var 勾配（L63 のみ）、Plots による作図関数
+scripts/viz/           比較ビューアのデータを作るスクリプト
+viz/index.html         比較ビューア
+test/runtests.jl       テスト（test_ext.jl, test_plots.jl は拡張のテスト）
 notebooks/             Colab 対応ノートブック
 ```
 

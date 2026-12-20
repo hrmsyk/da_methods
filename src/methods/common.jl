@@ -8,13 +8,13 @@
 #   spread(st)                               -> 不確実性の大きさ（スプレッド）
 
 """
-    climatology_cov(model; nsamples=5000, interval=10, spinup=1000, x_init=[1.0, 3.0, 5.0])
+    climatology_cov(model; nsamples=5000, interval=10, spinup=1000, x_init=default_x0(model))
 
 アトラクタ上の長期積分から求めた気候学的共分散。3D-Var / 4D-Var の背景誤差共分散 B を
 `α * climatology_cov(model)` のように作る際の基準に使う。
 """
 function climatology_cov(model; nsamples::Integer=5000, interval::Integer=10,
-                         spinup::Integer=1000, x_init=[1.0, 3.0, 5.0])
+                         spinup::Integer=1000, x_init=default_x0(model))
     x0 = forecast(model, x_init, spinup)
     X = trajectory(model, x0, nsamples * interval)[:, 1:interval:end]
     return Matrix(Symmetric(cov(X; dims=2)))
