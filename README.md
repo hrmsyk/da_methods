@@ -18,8 +18,20 @@ Lorenz-63、Lorenz-96、2 スケール Lorenz-96 モデルを対象に、各種�
 |---|---|---|
 | 1 | 土台：L63 モデル（OrdinaryDiffEq.jl）、手書きの接線形・随伴、自動微分との一致テスト、双子実験の枠組み | 完了 |
 | 2 | 手法：3D-Var、4D-Var、EKF、EnKF（PO 法・ETKF・LETKF）、粒子フィルタ | 完了 |
-| 3 | 比較実験：観測密度・観測誤差・アンサンブル数・同化窓長などを変えた精度とコストの比較、図の作成 | 実装済み |
-| 4 | 教材：Jupyter ノートブック（Colab 対応）と日本語解説 | 未着手 |
+| 3 | 比較実験：観測密度・観測誤差・アンサンブル数・同化窓長などを変えた精度とコストの比較、図の作成 | 完了 |
+| 4 | 教材：Jupyter ノートブック（Colab 対応）と日本語解説 | 実装済み |
+
+## 教材（Google Colab で実行可能）
+
+各ノートブックは、Colab で開いて「ランタイムのタイプを変更」で Julia を選べばそのまま実行できます（初回のインストールに数分かかります）。理論の解説は日本語、図のラベルは英語です。
+
+| ノートブック | 内容 | |
+|---|---|---|
+| [00_quickstart](notebooks/00_quickstart.ipynb) | クイックスタート：L63 モデル、接線形・随伴と自動微分の一致、双子実験 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/00_quickstart.ipynb) |
+| [01_variational](notebooks/01_variational.ipynb) | 変分法：3D-Var（コスト関数と最適内挿、B の調整）、4D-Var（随伴による勾配、自動微分・差分との比較、同化窓とコスト関数の多峰性） | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/01_variational.ipynb) |
+| [02_kalman_filters](notebooks/02_kalman_filters.ipynb) | カルマンフィルタ系：EKF とインフレーション、EnKF（PO 法）、ETKF、LETKF と局所化（Lorenz-96 で効果を確認） | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/02_kalman_filters.ipynb) |
+| [03_particle_filter](notebooks/03_particle_filter.ipynb) | 粒子フィルタ：重み付き粒子、重みの縮退と有効粒子数、リサンプリングと jitter、粒子数 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/03_particle_filter.ipynb) |
+| [04_comparison](notebooks/04_comparison.ipynb) | 手法の比較：同じ条件での比較、調整済み比較実験の図、手法の特徴のまとめ | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/04_comparison.ipynb) |
 
 ## インストール
 
