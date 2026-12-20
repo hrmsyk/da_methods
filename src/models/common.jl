@@ -20,6 +20,15 @@
 """
 abstract type AbstractModel end
 
+# 発散したときに OrdinaryDiffEq が出す大量の警告を抑える設定
+# （OrdinaryDiffEq v7 では verbose=false は使えないので、verbosity オブジェクトを渡す。無い版では何もしない）
+const QUIET_SOLVE = try
+    C = OrdinaryDiffEqLowOrderRK.OrdinaryDiffEqCore
+    (; verbose=C.DEVerbosity(C.SciMLLogging.None()))
+catch
+    NamedTuple()
+end
+
 """変数名（既定は x1, x2, …）。"""
 var_names(m::AbstractModel) = ["x$i" for i in 1:state_dim(m)]
 
@@ -33,6 +42,7 @@ var_names(m::AbstractModel) = ["x$i" for i in 1:state_dim(m)]
 function forecast(m::AbstractModel, x0::AbstractVector, nsteps::Integer; alg=RK4(), kwargs...)
     nsteps == 0 && return collect(x0)
     u0 = to_state(m, x0)
+    kwargs = (; QUIET_SOLVE..., kwargs...)   # 発散時の警告を抑える（明示した kwargs が優先）
     tspan = (zero(m.dt), nsteps * m.dt)
     prob = ODEProblem{false}(rhs(m), u0, tspan, params(m))
     sol = if alg isa RK4
@@ -55,6 +65,7 @@ end
 """
 function trajectory(m::AbstractModel, x0::AbstractVector, nsteps::Integer; alg=RK4(), kwargs...)
     u0 = to_state(m, x0)
+    kwargs = (; QUIET_SOLVE..., kwargs...)   # 発散時の警告を抑える（明示した kwargs が優先）
     tspan = (zero(m.dt), nsteps * m.dt)
     prob = ODEProblem{false}(rhs(m), u0, tspan, params(m))
     ts = range(tspan...; length=nsteps + 1)

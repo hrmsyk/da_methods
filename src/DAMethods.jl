@@ -12,6 +12,7 @@ using Statistics
 using StaticArrays
 using ForwardDiff
 import Optim
+import OrdinaryDiffEqLowOrderRK
 using OrdinaryDiffEqLowOrderRK: ODEProblem, solve, RK4
 using OrdinaryDiffEqTsit5: Tsit5
 
