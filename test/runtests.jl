@@ -24,6 +24,10 @@ const x0 = forecast(m, [1.0, 3.0, 5.0], 500)   # アトラクタ上の点
         @test X[:, end] ≈ forecast(m, x0, 50) rtol = 1e-12
         # 適応ステップのソルバーでも短時間なら RK4 とほぼ一致
         @test forecast(m, x0, 50; alg=Tsit5(), abstol=1e-10, reltol=1e-10) ≈ forecast(m, x0, 50) rtol = 1e-6
+        # 発散して積分が打ち切られた場合は NaN を返す
+        @test all(isnan, forecast(m, [1e8, 1e8, 1e8], 100))
+        Xd = trajectory(m, [1e8, 1e8, 1e8], 100)
+        @test size(Xd) == (3, 101) && all(isnan, Xd[:, end])
         # 解析ヤコビアンと ForwardDiff の一致
         J_ad = DAMethods.ForwardDiff.jacobian(x -> Vector(tendency(x, (m.σ, m.ρ, m.β))), x0)
         @test Matrix(jacobian(m, x0)) ≈ J_ad

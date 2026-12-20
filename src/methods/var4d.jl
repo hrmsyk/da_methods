@@ -60,7 +60,7 @@ function var4d_cost(w::Var4DWindow, x0)
         d = w.yo[:, j] - w.obs.H * X[:, s + 1]
         J += dot(d, w.Rinv * d) / 2
     end
-    return J
+    return isfinite(J) ? J : oftype(J, Inf)   # 発散した軌道は J = ∞ とする
 end
 
 """
@@ -120,7 +120,12 @@ function minimize_4dvar(w::Var4DWindow, method::FourDVar)
     g!(G, x) = (G .= var4d_gradient(w, x, method.gradient))
     res = Optim.optimize(f, g!, copy(w.xb), Optim.LBFGS(),
                          Optim.Options(g_abstol=method.g_tol, iterations=method.maxiter))
-    return Optim.minimizer(res), res
+    xa = Optim.minimizer(res)
+    # 最小化が破綻した（J が有限でない、または第一推定値より悪い）ときは第一推定値を使う
+    if !all(isfinite, xa) || !(f(xa) <= f(w.xb))
+        xa = copy(w.xb)
+    end
+    return xa, res
 end
 
 function assimilate(method::FourDVar, exp::TwinExperiment; rng::AbstractRNG=Xoshiro(1))

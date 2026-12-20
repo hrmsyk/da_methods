@@ -7,6 +7,14 @@
 # 時間積分は OrdinaryDiffEq.jl で行う。既定は固定ステップ RK4 で、
 # 手書きの接線形・随伴モデル（tangent.jl）と離散的に一致するようにしてある。
 
+# 発散したときに OrdinaryDiffEq が出す警告を抑える設定（バージョンにより無い場合は何もしない）
+const QUIET_SOLVE = try
+    C = OrdinaryDiffEqLowOrderRK.OrdinaryDiffEqCore
+    (; verbose=C.DEVerbosity(C.SciMLLogging.None()))
+catch
+    NamedTuple()
+end
+
 """
     Lorenz63(; σ=10.0, ρ=28.0, β=8/3, dt=0.01)
 
@@ -59,6 +67,7 @@ end
 function forecast(m::Lorenz63, x0::AbstractVector, nsteps::Integer; alg=RK4(), kwargs...)
     nsteps == 0 && return collect(x0)
     u0 = SVector{3}(x0)
+    kwargs = (; QUIET_SOLVE..., kwargs...)   # 発散時の警告を抑える
     tspan = (zero(m.dt), nsteps * m.dt)
     prob = ODEProblem{false}(tendency, u0, tspan, params(m))
     sol = if alg isa RK4
@@ -66,6 +75,8 @@ function forecast(m::Lorenz63, x0::AbstractVector, nsteps::Integer; alg=RK4(), k
     else
         solve(prob, alg; save_everystep=false, save_start=false, kwargs...)
     end
+    # 発散して積分が途中で打ち切られた場合は NaN を返す
+    sol.t[end] < tspan[2] - m.dt / 2 && return fill(convert(eltype(u0), NaN), 3)
     return Vector(sol.u[end])
 end
 
@@ -77,6 +88,7 @@ end
 """
 function trajectory(m::Lorenz63, x0::AbstractVector, nsteps::Integer; alg=RK4(), kwargs...)
     u0 = SVector{3}(x0)
+    kwargs = (; QUIET_SOLVE..., kwargs...)   # 発散時の警告を抑える
     tspan = (zero(m.dt), nsteps * m.dt)
     prob = ODEProblem{false}(tendency, u0, tspan, params(m))
     ts = range(tspan...; length=nsteps + 1)
@@ -85,7 +97,12 @@ function trajectory(m::Lorenz63, x0::AbstractVector, nsteps::Integer; alg=RK4(),
     else
         solve(prob, alg; saveat=ts, kwargs...)
     end
-    return reduce(hcat, Vector.(sol.u))
+    X = reduce(hcat, Vector.(sol.u))
+    # 発散して積分が途中で打ち切られた場合は、残りの時刻を NaN で埋める
+    if size(X, 2) < nsteps + 1
+        X = hcat(X, fill(convert(eltype(X), NaN), 3, nsteps + 1 - size(X, 2)))
+    end
+    return X
 end
 
 """
