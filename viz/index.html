@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>データ同化手法の比較ビューア</title>
+<meta name="claude:search" content="Lorenz-63、Lorenz-96、2 スケール Lorenz-96 の双子実験で、3D-Var、4D-Var、EKF、EnKF、ETKF、LETKF、粒子フィルタを比べる対話的なビューア。モデル、観測間隔や観測誤差などのパラメータ、表示する変数、手法を切り替えて、時系列、RMSE、Hovmöller 図、相平面、精度と計算時間のまとめを見られる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text&family=Inter:wght@400;600&family=Noto+Sans+JP:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6ecee);--mute:light-dark(#5b6168,#9aa6ab);--rule:light-dark(#d9dcdf,#26333a);--teal:light-dark(#0b5d63,#5cc3c9);--panel:light-dark(#f4f6f7,#131d20)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+header,main,footer{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding-top:28px;border-bottom:1px solid var(--rule);padding-bottom:16px}
+h1{font:400 clamp(28px,4vw,44px)/1.1 "Libre Caslon Text","Noto Sans JP",serif;margin:0 0 6px}
+h2{font:600 17px/1.3 Inter,"Noto Sans JP",sans-serif;margin:0 0 4px}
+.lede{color:var(--mute);margin:0;max-width:70ch}
+#controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 20px;padding:16px 0;border-bottom:1px solid var(--rule)}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+select,input[type=range]{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;min-height:44px;padding:0 8px}
+select:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.vals{display:flex;flex-wrap:wrap;gap:6px}
+.vals button,.chips button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border-radius:20px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.vals button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1}
+.chips button{display:flex;align-items:center;gap:6px}
+.chips button i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.chips button[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+#desc{grid-column:1/-1;font-size:14px;color:var(--mute);margin:0}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;padding:20px 0}
+.full{grid-column:1/-1}
+.card{border-top:2px solid var(--teal);padding-top:10px}
+.note{font-size:13px;color:var(--mute);margin:2px 0 6px}
+.plot{width:100%;height:340px}
+.plot.tall{height:420px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--rule)}
+th:first-child,td:first-child{text-align:left}
+td.best{color:var(--teal);font-weight:600}
+#status{font-size:14px;color:var(--mute);padding:8px 0}
+footer{color:var(--mute);font-size:13px;padding:16px 20px 40px;border-top:1px solid var(--rule)}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <h1>データ同化手法の比較ビューア</h1>
+  <p class="lede">双子実験の真値・観測と、7 つの同化手法の推定値を並べて見るページです。モデルと、1 つずつ変えたパラメータの設定を選ぶと、同じ観測に対する各手法の振る舞いを比べられます。</p>
+</header>
+<main>
+  <section id="controls" aria-label="表示の設定">
+    <label class="f">モデル<select id="scen"></select></label>
+    <label class="f">変えるパラメータ<select id="axis"></select></label>
+    <div class="f"><span style="font-size:13px;color:var(--mute)">値</span><div class="vals" id="vals"></div></div>
+    <label class="f">表示する変数<select id="var"></select></label>
+    <label class="f">Hovmöller 図 / 相平面の手法<select id="hmeth"></select></label>
+    <label class="f">表示する時間の範囲<select id="trange"><option value="all">全期間</option><option value="first">前半</option><option value="last">後半</option><option value="zoom">最後の 1/5</option></select></label>
+    <div class="chips" id="chips" aria-label="表示する手法"></div>
+    <p id="desc"></p>
+  </section>
+  <div id="status">データを読み込んでいます…</div>
+  <div class="grid">
+    <section class="card"><h2 id="ts-title">時系列</h2><p class="note">黒：真値、赤点：観測（その変数を観測している場合）、色線：各手法の推定値（観測時刻は解析値、それ以外は予報値）</p><div id="p-ts" class="plot tall"></div></section>
+    <section class="card"><h2>精度と計算時間</h2><p class="note" id="sum-note"></p><div id="p-sum" class="plot tall"></div></section>
+    <section class="card"><h2>RMSE の時間変化</h2><p class="note">実線：RMSE、破線：スプレッド（アンサンブル系と EKF）、点線：観測誤差 σo</p><div id="p-err" class="plot"></div></section>
+    <section class="card"><h2 id="sw-title">パラメータを変えたときの平均 RMSE</h2><p class="note">スピンアップを除く時間平均、1 シード</p><div id="p-sw" class="plot"></div></section>
+    <section class="card full"><h2 id="h-title">Hovmöller 図</h2><p class="note" id="h-note"></p><div id="p-h" class="plot tall"></div></section>
+    <section class="card full"><h2>数値のまとめ</h2><div class="scroll"><table class="stack" id="tab"></table></div></section>
+  </div>
+</main>
+<footer>DAMethods.jl（<a href="https://github.com/hrmsyk/da_methods">hrmsyk/da_methods</a>）の <code>scripts/viz/export_viz.jl</code> で計算した結果です。手法のパラメータ（B の倍率、インフレーションなど）は手で選んだ値で、調整済みの比較ではありません。<span id="gen"></span></footer>
+
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+{
+const COLORS={"FreeRun":"#8c8c8c","3D-Var":"#e69f00","4D-Var":"#d55e00","EKF":"#0072b2","EnKF-PO":"#56b4e9","ETKF":"#009e73","LETKF":"#78bf40","PF":"#cc79a7"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let INDEX=null,cache={},state={scen:null,axis:null,key:"base",v:0,hidden:new Set(["FreeRun"]),hmeth:null,trange:"all"};
+try{Object.assign(state,JSON.parse(localStorage.getItem("da-viz")||"{}"));state.hidden=new Set(state.hidden||["FreeRun"])}catch(e){}
+const save=()=>{try{localStorage.setItem("da-viz",JSON.stringify({...state,hidden:[...state.hidden]}))}catch(e){}};
+
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const ink=()=>getComputedStyle(document.body).color||"#14161a";
+const probe=document.createElement("i");probe.style.cssText="color:var(--rule);display:none";document.body.append(probe);
+const ruleColor=()=>getComputedStyle(probe).color||"#ddd";
+const layout=(extra)=>{const fg=ink(),rule=ruleColor();
+  return Object.assign({margin:{l:52,r:12,t:10,b:40},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",
+  font:{family:"Inter, Noto Sans JP, sans-serif",size:12,color:fg},legend:{orientation:"h",y:-0.18},
+  xaxis:{gridcolor:rule,zerolinecolor:rule},yaxis:{gridcolor:rule,zerolinecolor:rule}},extra)};
+const cfg={displaylogo:false,responsive:true,modeBarButtonsToRemove:["lasso2d","select2d"]};
+
+async function getJSON(url){const r=await fetch(url);if(!r.ok)throw new Error(url+" "+r.status);return r.json()}
+async function load(scen,key){const k=scen+"/"+key;if(!cache[k]){$("status").textContent="読み込み中: "+k;cache[k]=await getJSON("data/"+k+".json")}$("status").textContent="";return cache[k]}
+
+function scenario(){return INDEX.scenarios.find(s=>s.key===state.scen)||INDEX.scenarios[0]}
+function fillControls(){
+  const S=scenario();state.scen=S.key;
+  $("scen").innerHTML=INDEX.scenarios.map(s=>`<option value="${esc(s.key)}">${esc(s.label)}</option>`).join("");$("scen").value=S.key;
+  if(!S.axes.some(a=>a.name===state.axis))state.axis=S.axes[0].name;
+  $("axis").innerHTML=S.axes.map(a=>`<option value="${esc(a.name)}">${esc(a.label)}</option>`).join("");$("axis").value=state.axis;
+  const A=S.axes.find(a=>a.name===state.axis);
+  if(!A.keys.includes(state.key))state.key="base";
+  $("vals").innerHTML=A.values.map((v,i)=>`<button type="button" data-k="${esc(A.keys[i])}" aria-pressed="${A.keys[i]===state.key}">${esc(v)}${A.keys[i]==="base"?"（基準）":""}</button>`).join("");
+  $("desc").textContent=S.description+" 基準設定："+Object.entries(S.base).map(([k,v])=>k+"="+v).join("、");
+}
+function tidx(n){const r=state.trange;if(r==="first")return[0,Math.floor(n/2)];if(r==="last")return[Math.floor(n/2),n];if(r==="zoom")return[Math.floor(n*0.8),n];return[0,n]}
+
+async function render(){
+  const S=scenario(),D=await load(S.key,state.key);
+  const nv=D.var_names.length;
+  if(!(state.v<nv))state.v=0;
+  $("var").innerHTML=D.var_names.map((n,i)=>`<option value="${i}">${esc(n)}${D.observed.includes(i+1)?"（観測あり）":""}</option>`).join("");$("var").value=state.v;
+  const names=D.methods.map(m=>m.name);
+  if(!names.includes(state.hmeth))state.hmeth=names.includes("LETKF")?"LETKF":names[1];
+  $("hmeth").innerHTML=names.map(n=>`<option>${esc(n)}</option>`).join("");$("hmeth").value=state.hmeth;
+  $("chips").innerHTML=names.map(n=>`<button type="button" data-m="${esc(n)}" aria-pressed="${!state.hidden.has(n)}"><i style="background:${COLORS[n]||"#555"}"></i>${esc(n)}</button>`).join("");
+  $("trange").value=state.trange;
+  const shown=D.methods.filter(m=>!state.hidden.has(m.name));
+  const T=D.truth[0].length,t=Array.from({length:T},(_,k)=>+(k*D.stride*D.dt).toFixed(4));
+  const [a,b]=tidx(T),sl=x=>x.slice(a,b);
+  const v=state.v,vn=D.var_names[v];
+  // 時系列
+  const tr=[{x:sl(t),y:sl(D.truth[v]),name:"真値",line:{color:ink(),width:2.2}}];
+  shown.forEach(m=>tr.push({x:sl(t),y:sl(m.xa[v]),name:m.name,line:{color:COLORS[m.name],width:1.3}}));
+  const oi=D.observed.indexOf(v+1);
+  if(oi>=0){const ot=D.obs_steps.map(s=>s*D.dt),ys=D.obs[oi],t0=t[a],t1=t[b-1];const sel=ot.map((x,i)=>i).filter(i=>ot[i]>=t0&&ot[i]<=t1);
+    tr.push({x:sel.map(i=>ot[i]),y:sel.map(i=>ys[i]),name:"観測",mode:"markers",marker:{color:"#d62728",size:4}})}
+  $("ts-title").textContent="時系列："+vn+"（"+D.model+"）";
+  Plotly.react("p-ts",tr,layout({xaxis:{title:"時間",gridcolor:ruleColor()},yaxis:{title:vn,gridcolor:ruleColor()}}),cfg);
+  // RMSE
+  const er=[];shown.forEach(m=>{er.push({x:sl(t),y:sl(m.rmse_t),name:m.name,line:{color:COLORS[m.name],width:1.3}});
+    if(m.spread_t&&m.spread_t.some(x=>x!==null))er.push({x:sl(t),y:sl(m.spread_t),name:m.name+" スプレッド",showlegend:false,line:{color:COLORS[m.name],width:1,dash:"dash"}})});
+  er.push({x:[t[a],t[b-1]],y:[D.sigma_o,D.sigma_o],name:"σo",line:{color:"#d62728",dash:"dot",width:1}});
+  Plotly.react("p-err",er,layout({xaxis:{title:"時間",gridcolor:ruleColor()},yaxis:{title:"RMSE",type:"log",gridcolor:ruleColor()},showlegend:false}),cfg);
+  // まとめ
+  const ms=D.methods.filter(m=>!state.hidden.has(m.name)||m.name==="FreeRun");
+  const valid=ms.filter(m=>m.rmse!==null);
+  Plotly.react("p-sum",[
+    {type:"bar",x:valid.map(m=>m.name),y:valid.map(m=>m.rmse),marker:{color:valid.map(m=>COLORS[m.name])},name:"平均 RMSE",xaxis:"x",yaxis:"y"},
+    {type:"scatter",mode:"markers",x:valid.filter(m=>m.spread!==null).map(m=>m.name),y:valid.filter(m=>m.spread!==null).map(m=>m.spread),marker:{symbol:"diamond",color:ink(),size:8},name:"平均スプレッド",xaxis:"x",yaxis:"y"},
+    {type:"bar",x:valid.map(m=>m.name),y:valid.map(m=>m.time),marker:{color:valid.map(m=>COLORS[m.name])},name:"計算時間",xaxis:"x2",yaxis:"y2",showlegend:false}
+  ],layout({grid:{rows:2,columns:1,pattern:"independent",roworder:"top to bottom"},showlegend:false,margin:{l:52,r:12,t:10,b:60},
+    yaxis:{title:"平均 RMSE",type:"log",gridcolor:ruleColor()},yaxis2:{title:"計算時間 [s]",type:"log",gridcolor:ruleColor()},
+    shapes:[{type:"line",xref:"x domain",x0:0,x1:1,yref:"y",y0:D.sigma_o,y1:D.sigma_o,line:{color:"#d62728",dash:"dot",width:1}}]}),cfg);
+  $("sum-note").textContent="上：平均 RMSE（◆ スプレッド、点線 σo="+(+D.sigma_o).toFixed(2)+"）、下：計算時間。対数目盛。";
+  // パラメータ掃引
+  const A=S.axes.find(x=>x.name===state.axis);
+  const ss=A.keys.map(k=>S.settings.find(s=>s.key===k));
+  const isNum=A.values.every(x=>typeof x==="number");
+  const sw=names.filter(n=>!state.hidden.has(n)).map(n=>({x:A.values.map(String),y:ss.map(s=>{const r=s&&s.summary.find(q=>q.method===n);return r?r.rmse:null}),name:n,mode:"lines+markers",line:{color:COLORS[n]},marker:{size:7}}));
+  $("sw-title").textContent="「"+A.label+"」を変えたときの平均 RMSE";
+  Plotly.react("p-sw",sw,layout({xaxis:{title:A.label,type:"category",gridcolor:ruleColor()},yaxis:{title:"平均 RMSE",type:"log",gridcolor:ruleColor()},showlegend:false}),cfg);
+  // Hovmöller / 相平面
+  const H=D.methods.find(m=>m.name===state.hmeth);
+  if(nv<=3){
+    $("h-title").textContent="相平面（x–z）";$("h-note").textContent="黒：真値、色：選んだ手法の推定値（"+state.hmeth+"）";
+    const tr2=[{x:sl(D.truth[0]),y:sl(D.truth[nv-1]),name:"真値",line:{color:ink(),width:1.6}},
+      {x:sl(H.xa[0]),y:sl(H.xa[nv-1]),name:H.name,line:{color:COLORS[H.name],width:1.1}}];
+    Plotly.react("p-h",tr2,layout({xaxis:{title:D.var_names[0],gridcolor:ruleColor()},yaxis:{title:D.var_names[nv-1],gridcolor:ruleColor()}}),cfg);
+  }else{
+    $("h-title").textContent="Hovmöller 図（時間 × 変数）";$("h-note").textContent="左：真値、中：推定値、右：誤差（推定値 − 真値）。手法："+state.hmeth;
+    const err=H.xa.map((row,i)=>row.map((x,k)=>x===null?null:+(x-D.truth[i][k]).toFixed(3)));
+    let emax=0;err.forEach(r=>r.slice(a,b).forEach(x=>{if(x!==null)emax=Math.max(emax,Math.abs(x))}));
+    const lo=Math.min(...D.truth.flat()),hi=Math.max(...D.truth.flat());
+    const ylab=D.var_names.map((n,i)=>i+1);
+    const hm=(z,xa,ya,cs,zmin,zmax,show)=>({type:"heatmap",x:sl(t),y:ylab,z:z.map(sl),xaxis:xa,yaxis:ya,colorscale:cs,zmin,zmax,showscale:show,colorbar:show?{len:0.9,thickness:10}:undefined});
+    Plotly.react("p-h",[hm(D.truth,"x","y","Viridis",lo,hi,false),hm(H.xa,"x2","y2","Viridis",lo,hi,false),hm(err,"x3","y3","RdBu",-emax||-1,emax||1,true)],
+      layout({grid:{rows:1,columns:3,pattern:"independent"},margin:{l:44,r:12,t:24,b:40},
+      annotations:[["真値","x"],["推定値","x2"],["誤差","x3"]].map(([s,x])=>({text:s,xref:x+" domain",yref:"paper",x:0,y:1.06,showarrow:false,xanchor:"left"})),
+      xaxis:{title:"時間"},xaxis2:{title:"時間"},xaxis3:{title:"時間"},yaxis:{title:"変数番号"}}),cfg);
+  }
+  // 表
+  const best=Math.min(...D.methods.filter(m=>m.name!=="FreeRun"&&m.rmse!==null).map(m=>m.rmse));
+  const f=(x,d=3)=>x===null||x===undefined?"—":(+x).toFixed(d);
+  $("tab").innerHTML="<thead><tr><th>手法</th><th>平均 RMSE</th><th>平均スプレッド</th><th>スプレッド/RMSE</th><th>計算時間 [s]</th></tr></thead><tbody>"+
+    D.methods.map(m=>`<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${COLORS[m.name]};margin-right:6px"></i>${esc(m.name)}</td><td class="${m.rmse===best?"best":""}">${m.rmse===null?"発散":f(m.rmse)}</td><td>${f(m.spread)}</td><td>${m.spread!==null&&m.rmse?f(m.spread/m.rmse,2):"—"}</td><td>${f(m.time,2)}</td></tr>`).join("")+"</tbody>";
+  save();
+}
+
+function bind(){
+  $("scen").addEventListener("change",e=>{state.scen=e.target.value;state.key="base";state.v=0;fillControls();render()});
+  $("axis").addEventListener("change",e=>{state.axis=e.target.value;state.key="base";fillControls();render()});
+  $("vals").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;state.key=b.dataset.k;fillControls();render()});
+  $("var").addEventListener("change",e=>{state.v=+e.target.value;render()});
+  $("hmeth").addEventListener("change",e=>{state.hmeth=e.target.value;render()});
+  $("trange").addEventListener("change",e=>{state.trange=e.target.value;render()});
+  $("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const n=b.dataset.m;state.hidden.has(n)?state.hidden.delete(n):state.hidden.add(n);render()});
+  new MutationObserver(()=>render()).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+}
+
+(async()=>{
+  try{INDEX=await getJSON("data/index.json")}catch(e){$("status").textContent="data/index.json を読み込めませんでした。scripts/viz/export_viz.jl を実行してデータを作ってください。";return}
+  $("gen").textContent=" 生成："+INDEX.generated;
+  if(typeof Plotly==="undefined"){$("status").textContent="作図ライブラリ（plotly.js）を読み込めませんでした。";return}
+  fillControls();bind();
+  try{await render()}catch(e){$("status").textContent="表示に失敗しました："+e.message}
+})();
+}
+</script>
+</body>
+</html>

@@ -84,3 +84,4 @@ const x0 = forecast(m, [1.0, 3.0, 5.0], 500)   # アトラクタ上の点
     end
 end
 include("test_methods.jl")
+include("test_models.jl")
