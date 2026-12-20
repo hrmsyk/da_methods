@@ -33,11 +33,13 @@ observe(o::LinearObs, x) = o.H * x
 - `obs`          : 観測演算子と観測誤差
 - `nsteps`       : 同化期間のモデルステップ数
 - `obs_interval` : 観測間隔（モデルステップ数）
-- `xt`           : 真値 3×(nsteps+1)（1 列目が初期時刻）
+- `xt`           : 真値 nx×(nsteps+1)（1 列目が初期時刻）
 - `obs_steps`    : 観測のあるステップ番号（0 始まり）
 - `yo`           : 観測 ny×(観測回数)
 - `xb0`          : 初期時刻の第一推定値（真値に誤差を加えたもの）
 - `σb0`          : `xb0` の誤差標準偏差
+- `truth_model`  : 真値を作ったモデル（通常は `model` と同じ）
+- `xt_full`      : 真値モデルの状態空間での真値（2 スケール L96 の速い変数を含む）
 """
 struct TwinExperiment{M,O}
     model::M
@@ -49,27 +51,56 @@ struct TwinExperiment{M,O}
     yo::Matrix{Float64}
     xb0::Vector{Float64}
     σb0::Float64
+    truth_model::Any
+    xt_full::Matrix{Float64}
 end
+
+# 以前の（真値モデル＝予報モデルの）コンストラクタ
+TwinExperiment(model, obs, nsteps, obs_interval, xt, obs_steps, yo, xb0, σb0) =
+    TwinExperiment(model, obs, nsteps, obs_interval, xt, obs_steps, yo, xb0, σb0, model, xt)
 
 """
     make_twin(model; nsteps=2000, obs_interval=8, obs=LinearObs(state_dim(model)),
-              spinup=1000, x_init=[1.0, 3.0, 5.0], σb0=1.0, rng=Xoshiro(0))
+              spinup=1000, truth_model=model, x_init=default_x0(truth_model),
+              σb0=1.0, rng=Xoshiro(0))
 
 双子実験のデータを作る。`x_init` から `spinup` ステップ積分してアトラクタ上に乗せた点を
 真値の初期値とし、`nsteps` ステップの真値軌道と `obs_interval` ごとの観測を生成する。
 観測は真値に N(0, R) の誤差を加えたもの。
+
+`truth_model` に予報モデル `model` と異なるモデルを与えると、真値をそのモデルで作る
+（モデル誤差のある実験）。真値は `project_state(truth_model, model, x)` で予報モデルの
+状態空間に写したものを記録する。例：真値を 2 スケール L96、予報を 1 スケール L96 にする
+`make_twin(Lorenz96(n=8, F=20); truth_model=Lorenz96TwoScale(K=8))`。
+真値モデルの時間刻みは予報モデルの時間刻みを割り切る必要がある（ステップ数は予報モデルで数える）。
 """
 function make_twin(model; nsteps::Integer=2000, obs_interval::Integer=8,
                    obs::LinearObs=LinearObs(state_dim(model)),
-                   spinup::Integer=1000, x_init=[1.0, 3.0, 5.0],
+                   spinup::Integer=1000, truth_model=model, x_init=default_x0(truth_model),
                    σb0::Real=1.0, rng::AbstractRNG=Xoshiro(0))
-    x0 = forecast(model, x_init, spinup)
-    xt = trajectory(model, x0, nsteps)
+    if truth_model === model
+        x0 = forecast(model, x_init, spinup)
+        xt = trajectory(model, x0, nsteps)
+        xt_full = xt
+    else
+        r = round(Int, model.dt / truth_model.dt)
+        r * truth_model.dt ≈ model.dt ||
+            throw(ArgumentError("truth_model.dt=$(truth_model.dt) が model.dt=$(model.dt) を割り切りません"))
+        x = forecast(truth_model, x_init, spinup * r)
+        xt_full = zeros(state_dim(truth_model), nsteps + 1)
+        xt_full[:, 1] = x
+        for k in 1:nsteps
+            x = forecast(truth_model, x, r)
+            xt_full[:, k + 1] = x
+        end
+        xt = Matrix{Float64}(project_state(truth_model, model, xt_full))
+    end
     obs_steps = collect(obs_interval:obs_interval:nsteps)
     Lr = cholesky(Symmetric(obs.R)).L
     yo = reduce(hcat, (observe(obs, xt[:, k + 1]) + Lr * randn(rng, obs_dim(obs)) for k in obs_steps))
     xb0 = xt[:, 1] + σb0 * randn(rng, state_dim(model))
-    return TwinExperiment(model, obs, Int(nsteps), Int(obs_interval), xt, obs_steps, yo, xb0, Float64(σb0))
+    return TwinExperiment(model, obs, Int(nsteps), Int(obs_interval), xt, obs_steps, yo, xb0,
+                          Float64(σb0), truth_model, xt_full)
 end
 
 # ------------------------------------------------------------------
@@ -89,7 +120,7 @@ abstract type DAMethod end
 
 同化結果。
 
-- `xa`      : 解析（または予報→解析を繋いだ推定値）の軌道 3×(nsteps+1)
+- `xa`      : 解析（または予報→解析を繋いだ推定値）の軌道 nx×(nsteps+1)
 - `spread`  : アンサンブル系手法のスプレッド（各時刻）。それ以外は空
 - `elapsed` : 計算時間 [s]
 - `info`    : 手法固有の追加情報

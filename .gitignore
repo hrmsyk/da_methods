@@ -1,2 +1,4 @@
 Manifest.toml
 .ipynb_checkpoints/
+# 比較ページのデータ（scripts/viz/export_viz.jl で生成）
+viz/data/
