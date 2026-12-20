@@ -129,14 +129,17 @@ const L96_2S = Scenario("l96_2scale", "2 スケール L96 → L96（モデル誤
 const SCENARIOS = [L63, L96, L96_2S]
 
 # ---------------- 実行と書き出し ----------------
-setting_key(axis, v) = string(axis, "=", v)
+# 設定のキー（ファイル名になるので ASCII のみ）：例 "sigma_o-1" は観測誤差の 1 番目の値
+const AXIS_ASCII = Dict(:obs_interval => "obs_interval", :σo => "sigma_o", :obs_density => "obs_density",
+                        :m => "m", :ρ => "rho", :F => "F", :c => "c")
+setting_key(sc, axis, v) = string(AXIS_ASCII[axis], "-", findfirst(==(v), Dict(sc.axes)[axis]))
 
 function settings(sc::Scenario)
     out = [("base", "基準設定", sc.base)]
     for (axis, vals) in sc.axes, v in vals
         v == getfield(sc.base, axis) && continue
         cfg = merge(sc.base, NamedTuple{(axis,)}((v,)))
-        push!(out, (setting_key(axis, v), string(sc.labels[axis], " = ", v), cfg))
+        push!(out, (setting_key(sc, axis, v), string(sc.labels[axis], " = ", v), cfg))
     end
     return out
 end
@@ -200,7 +203,7 @@ function export_scenario(sc::Scenario)
     entries = [export_setting(sc, key, label, cfg) for (key, label, cfg) in settings(sc)]
     return (key=sc.key, label=sc.label, description=sc.description, base=sc.base,
             axes=[(name=string(a), label=sc.labels[a], values=v,
-                   keys=[x == getfield(sc.base, a) ? "base" : setting_key(a, x) for x in v])
+                   keys=[x == getfield(sc.base, a) ? "base" : setting_key(sc, a, x) for x in v])
                   for (a, v) in sc.axes],
             settings=entries)
 end
