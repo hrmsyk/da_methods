@@ -1,0 +1,15 @@
+# 解説ドキュメント
+
+このパッケージで実装しているモデルと同化手法の、元になる数式と参考文献をまとめた解説です。
+各章の最後に、数式とそれを実装した関数の対応を載せています。
+同じ内容は Google Colaboratory のノートブック（[notebooks/](../notebooks/)）にも、各手法の説明として書き入れてあります。
+
+| 章 | 内容 | 対応するノートブック |
+|---|---|---|
+| [1. モデル・時間積分・双子実験](01_models.md) | Lorenz-63、Lorenz-96、2 スケール Lorenz-96、RK4、接線形・随伴モデル、双子実験、RMSE とスプレッド、気候学的な $\mathbf{B}$ | 00_quickstart |
+| [2. 変分法](02_variational.md) | ベイズの定理とコスト関数、3D-Var、強拘束 4D-Var、随伴法による勾配、自動微分、多峰性 | 01_variational |
+| [3. カルマンフィルタ系](03_kalman.md) | カルマンフィルタ、EKF、インフレーション、EnKF-PO、ETKF、LETKF と Gaspari–Cohn 関数 | 02_kalman_filters |
+| [4. 粒子フィルタ](04_particle_filter.md) | 逐次ベイズ推定、SIR、有効粒子数、系統リサンプリング、ジッター、次元の呪い | 03_particle_filter |
+| [参考文献](references.md) | 全章の文献一覧（DOI つき） | 全ノートブック |
+
+数式は GitHub の Markdown 数式表示（`$…$`、`$$…$$`）で書いています。
