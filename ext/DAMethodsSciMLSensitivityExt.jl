@@ -21,11 +21,14 @@ function DAMethods.var4d_gradient_zygote(w::Var4DWindow, x0)
     m = w.model
     dt = m.dt
     tsave = w.obs_steps .* dt
-    prob = ODEProblem{false}(l63_rhs, collect(float.(x0)), (0.0, w.nsteps * dt), collect(params(m)))
+    pv = collect(float.(params(m)))
+    prob = ODEProblem{false}(l63_rhs, collect(float.(x0)), (0.0, w.nsteps * dt), pv)
     sensealg = InterpolatingAdjoint(autojacvec=ZygoteVJP())
     H, Rinv, Binv, yo, xb = w.obs.H, w.Rinv, w.Binv, w.yo, w.xb
     function J(u0)
-        sol = solve(prob, RK4(); u0=u0, dt=dt, adaptive=false, saveat=tsave, sensealg=sensealg)
+        # p も明示的に渡す（prob.p を Zygote に微分させないため。SciMLBase v3.63 の
+        # problem_literal_getfield_pullback が :p で MethodError になる不具合の回避）
+        sol = solve(prob, RK4(); u0=u0, p=pv, dt=dt, adaptive=false, saveat=tsave, sensealg=sensealg)
         Jo = sum(1:length(tsave)) do j
             d = yo[:, j] - H * sol.u[j]
             dot(d, Rinv * d) / 2
