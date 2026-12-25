@@ -1,7 +1,7 @@
 """
     DAMethods
 
-Lorenz-63 / Lorenz-96 モデルを対象に、各種データ同化手法（3D-Var, 4D-Var, EKF, EnKF, 粒子フィルタ）を
+Lorenz-63 / Lorenz-96 モデルを対象に、各種データ同化手法（3D-Var, 4D-Var, EKF, EnKF, 粒子フィルタと、IEnKF, EnKF-N, ハイブリッド EnVar, 局所粒子フィルタ）を
 実装・比較するためのパッケージ。
 """
 module DAMethods
@@ -29,6 +29,10 @@ include("methods/var4d.jl")
 include("methods/ekf.jl")
 include("methods/enkf.jl")
 include("methods/pf.jl")
+include("methods/ienkf.jl")
+include("methods/enkfn.jl")
+include("methods/hybrid.jl")
+include("methods/lpf.jl")
 include("viz.jl")
 
 # モデル
@@ -43,6 +47,7 @@ export DAMethod, DAResult, FreeRun, assimilate
 export rmse, mean_rmse, ensemble_spread
 # 同化手法
 export climatology_cov, ThreeDVar, FourDVar, EKF, EnKF_PO, ETKF, LETKF, ParticleFilter
+export IEnKF, EnKF_N, HybridEnVar, LocalParticleFilter
 # 比較・可視化（作図関数は `using Plots` で有効になる）
 export compare, summary_table, observed_vars, obs_times, model_times
 export plot_timeseries, plot_error, plot_phase, plot_hovmoller, plot_summary, plot_dashboard, method_color, set_plot_language

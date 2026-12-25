@@ -32,10 +32,11 @@ Lorenz-63、Lorenz-96、2 スケール Lorenz-96 モデルを対象に、各種�
 | [02_kalman_filters](notebooks/02_kalman_filters.ipynb) | カルマンフィルタ系：EKF とインフレーション、EnKF（PO 法）、ETKF、LETKF と局所化（Lorenz-96 で効果を確認） | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/02_kalman_filters.ipynb) |
 | [03_particle_filter](notebooks/03_particle_filter.ipynb) | 粒子フィルタ：重み付き粒子、重みの縮退と有効粒子数、リサンプリングと jitter、粒子数 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/03_particle_filter.ipynb) |
 | [04_comparison](notebooks/04_comparison.ipynb) | 手法の比較：同じ条件での比較、調整済み比較実験の図、手法の特徴のまとめ | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/04_comparison.ipynb) |
+| [05_new_methods](notebooks/05_new_methods.ipynb) | 新しい手法：IEnKF（観測間隔と非線形性）、EnKF-N（インフレーションの自動調整）、ハイブリッド EnVar（β の効果）、局所粒子フィルタ（Lorenz-96） | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/05_new_methods.ipynb) |
 
 ## 解説ドキュメント
 
-各モデルと同化手法の元になる数式と参考文献は [docs/](docs/README.md) にまとめています（[モデルと双子実験](docs/01_models.md)、[変分法](docs/02_variational.md)、[カルマンフィルタ系](docs/03_kalman.md)、[粒子フィルタ](docs/04_particle_filter.md)、[参考文献](docs/references.md)）。
+各モデルと同化手法の元になる数式と参考文献は [docs/](docs/README.md) にまとめています（[モデルと双子実験](docs/01_models.md)、[変分法](docs/02_variational.md)、[カルマンフィルタ系](docs/03_kalman.md)、[粒子フィルタ](docs/04_particle_filter.md)、[新しい手法](docs/05_new_methods.md)、[参考文献](docs/references.md)）。
 
 ## インストール
 
@@ -95,6 +96,10 @@ exp.xt_full   # 速い変数 Y も含む真値
 | ETKF | `ETKF(; m=10, inflation=1.0)` | |
 | LETKF | `LETKF(; m=10, inflation=1.0, loc_radius=Inf)` | `loc_radius`：局所化半径（成分番号の差で測る） |
 | 粒子フィルタ（SIR） | `ParticleFilter(; n=100, resample_threshold=0.5, jitter=0.1)` | `n`：粒子数 |
+| IEnKF（反復型 EnKF） | `IEnKF(; m=10, inflation=1.0, maxiter=10, tol=1e-4)` | 前回の解析時刻から反復的に解き直す（Sakov et al. 2012） |
+| EnKF-N（有限サイズ EnKF） | `EnKF_N(; m=10, loc_radius=Inf)` | インフレーション不要（Bocquet 2011）。`loc_radius` で局所化 |
+| ハイブリッド EnVar | `HybridEnVar(B; β=0.5, m=10, inflation=1.0, loc_radius=Inf)` | `β`：アンサンブル共分散の重み（Hamill & Snyder 2000; Lorenc 2003） |
+| 局所粒子フィルタ | `LocalParticleFilter(; n=100, loc_radius=Inf, jitter=0.1)` | 重みを格子点ごとに局所化（Penny & Miyoshi 2016; Farchi & Bocquet 2018） |
 
 ```julia
 Bc  = climatology_cov(m)                       # 気候学的共分散
@@ -113,15 +118,18 @@ SciMLSensitivity はインストールとプリコンパイルに 10 分程度�
 
 ```sh
 julia --project=scripts -e 'using Pkg; Pkg.instantiate()'
-julia --project=scripts -t auto scripts/experiments.jl   # 約 15 分（4 スレッド）。results/*.csv を出力
+julia --project=scripts -t auto scripts/experiments.jl   # 約 40 分（4 スレッド、Lorenz-96 を含む）。results/*.csv を出力
 julia --project=scripts scripts/figures.jl               # figures/*.png を出力（FIG_FORMAT=pdf で PDF）
 ```
 
 **設定**：dt = 0.01、観測間隔 8 ステップ（0.08 時間単位）、x, y, z をすべて観測、観測誤差 σₒ = √2、
 5000 ステップ同化して先頭 500 ステップを除いた RMSE の時間平均、真値と観測を変えた 5 シード。
 各手法はパラメータ（3D-Var/4D-Var は B = α × 気候学的共分散の α、EKF/EnKF はインフレーション係数、
-LETKF は局所化半径も、PF は jitter）を格子で走査し、5 シード平均 RMSE が最小のものを用いています
+LETKF は局所化半径も、PF は jitter、ハイブリッド EnVar は α・β・インフレーション、LPF は jitter と局所化半径、
+EnKF-N は調整なし）を格子で走査し、5 シード平均 RMSE が最小のものを用いています
 （調整と評価に同じシードを使っているので、値はやや楽観的です）。
+Lorenz-96 の比較（図 6）は、40 変数をすべて毎ステップ観測（σₒ = 1）、2000 ステップのうち先頭 500 を除いた RMSE、5 シード、
+アンサンブル 10 メンバー・粒子 100 個です。
 
 ![時系列](figures/fig1_timeseries.png)
 
@@ -145,14 +153,22 @@ LETKF は局所化半径も、PF は jitter）を格子で走査し、5 シー�
 
 **図 5**：5000 ステップの同化にかかった時間（1 スレッド、コンパイル時間を除く、5 シード平均）と RMSE。
 
+![Lorenz-96](figures/fig6_l96.png)
+
+**図 6**：Lorenz-96（40 変数）での調整済み RMSE（対数軸）。点は各シード（n = 5）、横線はその平均、破線は観測誤差。
+アンサンブルは 10 メンバーで、局所化を使える手法（LETKF、EnKF-N、ハイブリッド EnVar、LPF）は局所化半径も走査しています。
+
 **主な結果**
 
-- 流れに依存する誤差共分散を使う手法（4D-Var、EKF、EnKF、PF）は、ほぼすべての条件で 3D-Var より精度が高い（観測間隔 24 では EKF と 3D-Var がほぼ同じ）（図 2, 3）。
-- 基準設定では 4D-Var（窓 0.32）が最も精度が高く、ETKF、EnKF-PO / PF、EKF が続く。
-- 観測が疎・雑音が大きい・一部の変数しか観測しないといった厳しい条件ほど、非ガウス性に強い PF が最も精度が高く、4D-Var が続く（図 3）。
-- Lorenz-63 には空間構造がないため、LETKF は局所化半径 ∞（= ETKF）が常に最良だった。
-- PF は 300 粒子以上で EnKF を上回るが、計算時間は ETKF の約 7 倍（100 粒子時点）。EnKF-PO は少数メンバーで劣化し、ETKF は 3 メンバーでも安定（図 4, 5）。
+- 流れに依存する誤差共分散を使う手法は、ほぼすべての条件で 3D-Var より精度が高い（観測間隔 24 では EKF と 3D-Var がほぼ同じ）（図 2, 3）。
+- 基準設定では新しく加えた IEnKF（反復型 EnKF）が最も精度が高く（RMSE 0.22）、4D-Var（窓 0.32、0.25）、ETKF と LPF（0.26）、EnKF-N（0.27）が続く（図 2）。
+- IEnKF は観測間隔を広げても誤差の増え方が小さく、観測間隔 24 では全手法で最良（0.42）。観測誤差が大きい（σₒ = 4）ときや x だけを観測するときは、非ガウス性に強い PF が最良で、4D-Var が続く（図 3）。
+- EnKF-N はインフレーションを調整しなくても、調整済み ETKF に近い精度（0.27 対 0.26）になる。ただし 3 メンバーでは発散した（図 4）。
+- ハイブリッド EnVar は、L63 では気候学的共分散を混ぜる効果が小さく、ETKF より劣る（0.37）。最良の β は走査範囲の上端 0.75 で、β = 1 は ETKF に一致する。
+- Lorenz-63 には空間構造がないため、LETKF と LPF は局所化半径 ∞ が常に最良だった（LETKF は ETKF と、LPF は毎回リサンプリングする PF と同じ）。
+- PF は 300 粒子以上で EnKF を上回るが、計算時間は ETKF の約 7.5 倍（100 粒子時点）。IEnKF は ETKF の約 1.8 倍。EnKF-PO は少数メンバーで劣化し、ETKF は 3 メンバーでも安定（図 4, 5）。
 - 4D-Var は窓を長くすると精度が上がるが、窓が長く B が小さすぎるとコスト関数の多峰性により局所解に落ちるシードが現れる（Pires, Vautard & Talagrand, 1996, Tellus A で知られた問題）。
+- Lorenz-96（40 変数、10 メンバー）では、局所化しない EnKF 系（EnKF-PO、ETKF、IEnKF）は観測誤差を超える誤差になり、PF も 100 粒子では足りない。局所化した LETKF と EnKF-N（0.21〜0.22）、EKF（0.21）が最良で、ハイブリッド EnVar（0.29）、LPF（0.35）がそれに続く。LPF は PF の誤差を約 3.5 分の 1 にした（図 6）。
 
 ## 可視化と比較
 

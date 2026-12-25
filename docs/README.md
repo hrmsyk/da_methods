@@ -10,6 +10,7 @@
 | [2. 変分法](02_variational.md) | ベイズの定理とコスト関数、3D-Var、強拘束 4D-Var、随伴法による勾配、自動微分、多峰性 | 01_variational |
 | [3. カルマンフィルタ系](03_kalman.md) | カルマンフィルタ、EKF、インフレーション、EnKF-PO、ETKF、LETKF と Gaspari–Cohn 関数 | 02_kalman_filters |
 | [4. 粒子フィルタ](04_particle_filter.md) | 逐次ベイズ推定、SIR、有効粒子数、系統リサンプリング、ジッター、次元の呪い | 03_particle_filter |
+| [5. 新しい手法](05_new_methods.md) | IEnKF（反復型 EnKF）、EnKF-N（有限サイズ EnKF）、ハイブリッド EnVar、局所粒子フィルタ | 05_new_methods |
 | [参考文献](references.md) | 全章の文献一覧（DOI つき） | 全ノートブック |
 
 数式は GitHub の Markdown 数式表示（`$…$`、`$$…$$`）で書いています。
