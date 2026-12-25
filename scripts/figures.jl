@@ -21,11 +21,11 @@ const METHOD_COLORS = Dict(
     "PF" => colorant"#CC79A7",
     # 追加した手法（Paul Tol の muted パレットから）
     "IEnKF" => colorant"#117733", "EnKF-N" => colorant"#332288", "Hybrid-EnVar" => colorant"#882255",
-    "LPF" => colorant"#999933")
+    "LPF" => colorant"#999933", "RC-obs" => colorant"#785EF0")
 const METHOD_MARKERS = Dict(
     "3D-Var" => :circle, "4D-Var" => :diamond, "EKF" => :utriangle, "EnKF-PO" => :square,
     "ETKF" => :pentagon, "LETKF" => :dtriangle, "PF" => :star5,
-    "IEnKF" => :hexagon, "EnKF-N" => :rtriangle, "Hybrid-EnVar" => :ltriangle, "LPF" => :star4)
+    "IEnKF" => :hexagon, "EnKF-N" => :rtriangle, "Hybrid-EnVar" => :ltriangle, "LPF" => :star4, "RC-obs" => :hexagon)
 
 # 1 in = 100 px として size を指定し、dpi で解像度を決める
 inch(w, h) = (round(Int, 100w), round(Int, 100h))
@@ -255,6 +255,94 @@ function fig_l96(s)
 end
 
 # ------------------------------------------------------------------
+# 図 7・8：データから学習する予測手法（forecast_experiments.jl の結果）
+# ------------------------------------------------------------------
+const FORECAST_ORDER = ["AR", "VAR", "Analog", "NVAR", "RC", "MLP", "LSTM"]
+const FORECAST_COLORS = Dict("AR" => colorant"#56B4E9", "VAR" => colorant"#0072B2", "Analog" => colorant"#E69F00",
+                             "NVAR" => colorant"#009E73", "RC" => colorant"#785EF0", "MLP" => colorant"#CC79A7",
+                             "LSTM" => colorant"#D55E00")
+const FORECAST_MARKERS = Dict("AR" => :circle, "VAR" => :square, "Analog" => :diamond, "NVAR" => :pentagon,
+                              "RC" => :hexagon, "MLP" => :utriangle, "LSTM" => :dtriangle)
+
+function read_table(name)
+    data, header = readdlm(joinpath(RES, "$name.csv"), ','; header=true)
+    return Dict(String(h) => data[:, j] for (j, h) in enumerate(vec(header)))
+end
+rows_where(d; kw...) = [i for i in eachindex(d["method"]) if all(((k, v),) -> d[String(k)][i] == v, pairs(kw))]
+
+function fig_forecast()
+    panels = Any[]
+    for (case, lab, ymin) in (("l63", "Lorenz-63", 1e-4), ("l96", "Lorenz-96", 1e-2))
+        c, v = read_table("forecast_curve_$case"), read_table("forecast_valid_$case")
+        p = plot(; yscale=:log10, xlabel="lead time (model time units)", ylabel="forecast RMSE",
+                 title="$lab: error growth", legend=false, ylims=(ymin, 20))
+        curve(m, n) = (ls = sort(unique(c["lead"][rows_where(c; method=m, ntrain=n)]));
+                       (ls, [exp(mean(log.(max.(Float64.(c["rmse"][rows_where(c; method=m, ntrain=n, lead=l)]), 1e-12)))) for l in ls]))
+        for (m, st, w) in (("Climatology", :dash, 0.8), ("Persistence", :dot, 1.2))
+            ls, y = curve(m, 0)
+            plot!(p, ls[2:end], y[2:end]; color=:gray50, ls=st, lw=w, label="")
+        end
+        for m in FORECAST_ORDER
+            ls, y = curve(m, 10000)
+            keep = 2:something(findfirst(x -> !(x < 1e3), y), length(y) + 1)-1
+            plot!(p, ls[keep], y[keep]; color=FORECAST_COLORS[m], lw=1.3, label="")
+        end
+        q = plot(; xscale=:log10, xlabel="training length (steps)", ylabel="valid time (Lyapunov times)",
+                 title="$lab: forecast range vs data", legend=:outerright)
+        ns = sort(unique(v["ntrain"]))
+        for m in FORECAST_ORDER
+            ys = [Float64.(v["valid_lyapunov"][rows_where(v; method=m, ntrain=n)]) for n in ns]
+            plot!(q, ns, mean.(ys); yerror=std.(ys), color=FORECAST_COLORS[m], marker=FORECAST_MARKERS[m], ms=3.5,
+                  markerstrokecolor=FORECAST_COLORS[m], label=m)
+        end
+        plot!(q; xticks=(ns, [n >= 1000 ? "$(n ÷ 1000)k" : "$n" for n in ns]), ylims=(0, :auto),
+              xlims=(minimum(ns) / 1.3, maximum(ns) * 1.3))
+        push!(panels, p, q)
+    end
+    p = plot(panels...; layout=grid(2, 2; widths=[0.45, 0.55]), size=inch(7.2, 5.4), left_margin=3Plots.mm, bottom_margin=3Plots.mm)
+    savefig_fmt(p, "fig7_forecast")
+end
+
+"""手法・学習データの長さごとに、シード平均 RMSE が最小のインフレーションでの RMSE（シードごと）。"""
+function best_da(d, method, n)
+    score(ρ) = (v = Float64.(d["rmse"][rows_where(d; method, ntrain=n, inflation=ρ)]); any(isnan, v) ? Inf : mean(v))
+    ρs = unique(d["inflation"])
+    ρ = ρs[argmin(score.(ρs))]
+    return Float64.(d["rmse"][rows_where(d; method, ntrain=n, inflation=ρ)]), ρ
+end
+
+function fig_forecast_da()
+    d = read_table("forecast_da_l63")
+    p1 = plot(; xscale=:log10, yscale=:log10, xlabel="training length (steps)", ylabel="best-tuned RMSE",
+              title="Lorenz-63: ETKF with learned models", legend=false)
+    ns = sort(filter(>(0), unique(d["ntrain"])))
+    hline!(p1, [mean(best_da(d, "True model", 0)[1])]; color=:gray30, lw=1.5)
+    hline!(p1, [BASE.σo]; color=:gray50, ls=:dash, lw=0.8)
+    for m in FORECAST_ORDER
+        ys = [mean(best_da(d, m, n)[1]) for n in ns]
+        plot!(p1, ns, ys; color=FORECAST_COLORS[m], marker=FORECAST_MARKERS[m], ms=3.5,
+              markerstrokecolor=FORECAST_COLORS[m])
+    end
+    ticks = ([0.2, 0.3, 0.5, 1, 2], ["0.2", "0.3", "0.5", "1", "2"])
+    plot!(p1; xticks=(ns, ["$(n ÷ 1000)k" for n in ns]), yticks=ticks, xlims=(minimum(ns) / 1.3, maximum(ns) * 1.3), ylims=(0.18, 3.5))
+    d = read_table("forecast_da_l96")
+    names = vcat("True model", FORECAST_ORDER)
+    p2 = plot(; yscale=:log10, title="Lorenz-96: LETKF with learned models", legend=:topright, ylims=(0.18, 1.8),
+              xticks=(1:length(names), names), xrotation=35, xlims=(0.4, length(names) + 0.6),
+              yticks=(ticks[1][1:4], ticks[2][1:4]))
+    hline!(p2, [1.0]; color=:gray50, ls=:dash, lw=0.8, label="obs. error σₒ")
+    for (j, m) in enumerate(names)
+        r, _ = best_da(d, m, m == "True model" ? 0 : 10000)
+        col = get(FORECAST_COLORS, m, colorant"#4D4D4D")
+        scatter!(p2, j .+ 0.08 .* range(-1, 1; length=length(r)), r; color=col, ms=3, markerstrokecolor=col,
+                 marker=get(FORECAST_MARKERS, m, :circle), alpha=0.7, label="")
+        plot!(p2, [j - 0.25, j + 0.25], fill(mean(r), 2); color=:black, lw=1.5, label="")
+    end
+    p = plot(p1, p2; layout=(1, 2), size=inch(7.2, 3.0), left_margin=3Plots.mm, bottom_margin=5Plots.mm)
+    savefig_fmt(p, "fig8_forecast_da")
+end
+
+# ------------------------------------------------------------------
 load(name) = best_summary(load_rows(joinpath(RES, "$name.csv")))
 base = load("base")
 fig_timeseries(base)
@@ -263,3 +351,5 @@ isfile(joinpath(RES, "interval.csv")) && fig_sensitivity(load("interval"), load(
 isfile(joinpath(RES, "window.csv")) && fig_ensemble_window(load("ensemble"), load("window"))
 isfile(joinpath(RES, "cost.csv")) && fig_cost(load("cost"))
 isfile(joinpath(RES, "l96.csv")) && fig_l96(load("l96"))
+isfile(joinpath(RES, "forecast_valid_l96.csv")) && fig_forecast()
+isfile(joinpath(RES, "forecast_da_l96.csv")) && fig_forecast_da()

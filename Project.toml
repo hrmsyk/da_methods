@@ -6,6 +6,7 @@ version = "0.1.0"
 [deps]
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+NearestNeighbors = "b8a86587-4115-5ab1-83bc-aa920d37bbce"
 Optim = "429524aa-4258-5aef-a3af-852621145aeb"
 OrdinaryDiffEqLowOrderRK = "1344f307-1e59-4825-a18e-ace9aa3fa4c6"
 OrdinaryDiffEqTsit5 = "b1df2697-797e-41e3-8120-5422d3b24e4a"
@@ -25,6 +26,7 @@ DAMethodsSciMLSensitivityExt = ["SciMLSensitivity", "Zygote"]
 [compat]
 ForwardDiff = "1"
 LinearAlgebra = "1"
+NearestNeighbors = "0.4, 1"
 Optim = "2"
 OrdinaryDiffEqLowOrderRK = "2"
 OrdinaryDiffEqTsit5 = "2"

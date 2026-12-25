@@ -20,8 +20,8 @@ const BASE = (obs_interval=8, σo=sqrt(2.0), idx=1:3, m=10, n=100, window=4)
 const BC = climatology_cov(MODEL; nsamples=5000)
 
 const METHOD_ORDER = ["3D-Var", "4D-Var", "EKF", "EnKF-PO", "ETKF", "LETKF", "PF",
-                      "IEnKF", "EnKF-N", "Hybrid-EnVar", "LPF"]
-const NEW_METHODS = ["IEnKF", "EnKF-N", "Hybrid-EnVar", "LPF"]   # 後から追加した手法
+                      "IEnKF", "EnKF-N", "Hybrid-EnVar", "LPF", "RC-obs"]
+const NEW_METHODS = ["IEnKF", "EnKF-N", "Hybrid-EnVar", "LPF", "RC-obs"]   # 後から追加した手法
 
 """シード `seed` の双子実験。真値の初期値もシードごとに変える。"""
 function twin(seed; obs_interval=BASE.obs_interval, σo=BASE.σo, idx=BASE.idx, nsteps=NSTEPS)
@@ -63,6 +63,9 @@ function method_grid(name; m=BASE.m, n=BASE.n, window=BASE.window)
     elseif name == "LPF"
         return [("jitter=$j,r=$r", LocalParticleFilter(; n, jitter=j, loc_radius=r))
                 for j in (0.02, 0.05, 0.1, 0.2, 0.3, 0.5) for r in (1.0, 2.0, Inf)]
+    elseif name == "RC-obs"
+        return [("rho=$ρ,g=$g,ridge=$λ", ReservoirObserver(spectral_radius=ρ, input_scale=g, ridge=λ))
+                for ρ in (0.6, 0.9, 1.1) for g in (0.1, 0.3, 1.0) for λ in (1e-7, 1e-5, 1e-3)]
     end
     error("unknown method $name")
 end
@@ -110,6 +113,9 @@ function method_grid96(name; m=10, n=100)
     elseif name == "LPF"
         return [("jitter=$j,r=$r", LocalParticleFilter(; n, jitter=j, loc_radius=r))
                 for j in (0.1, 0.2, 0.3) for r in (1.0, 2.0, 4.0)]
+    elseif name == "RC-obs"
+        return [("rho=$ρ,g=$g,r=$r", ReservoirObserver(spectral_radius=ρ, input_scale=g, ridge=1e-6, loc_radius=r))
+                for ρ in (0.6, 0.9, 1.1) for g in (0.05, 0.1) for r in (1.0, 2.0, 3.0)]
     end
     error("unknown method $name")
 end
