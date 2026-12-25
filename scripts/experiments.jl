@@ -11,15 +11,36 @@
 #   ensemble : アンサンブル数（EnKF 系）と粒子数（PF）
 #   window   : 4D-Var の同化窓の長さ
 #   cost     : 計算時間（1 スレッドで逐次計測）
+#   l96      : Lorenz-96（40 変数）での比較（局所化の効果を見る）
+#
+# 環境変数 ONLY_NEW=1 を付けると、後から追加した手法（NEW_METHODS）だけを実行し、
+# 既存の CSV の該当手法の行を置き換える（既存手法の結果はそのまま残す）。
+# ONLY_METHODS="Hybrid-EnVar" のように手法名を指定することもできる。
 include(joinpath(@__DIR__, "common.jl"))
 BLAS.set_num_threads(1)
 
 const OUT = joinpath(@__DIR__, "..", "results")
 mkpath(OUT)
 
-jobs_for(ex, st, val, names; kw=NamedTuple(), grid_kw=NamedTuple()) =
-    [(ex, st, val, name, par, seed, meth, kw) for name in names
-     for (par, meth) in method_grid(name; grid_kw...) for seed in SEEDS]
+const ONLY_NEW = get(ENV, "ONLY_NEW", "0") == "1"
+# ONLY_METHODS="IEnKF,LPF" のように手法を指定すると、その手法だけを実行して既存の CSV に反映する
+const ONLY_METHODS = filter(!isempty, split(get(ENV, "ONLY_METHODS", ""), ','))
+const PARTIAL = ONLY_NEW || !isempty(ONLY_METHODS)
+pick(names) = !isempty(ONLY_METHODS) ? [n for n in names if n in ONLY_METHODS] :
+              ONLY_NEW ? [n for n in names if n in NEW_METHODS] : names
+
+jobs_for(ex, st, val, names; kw=NamedTuple(), grid_kw=NamedTuple(), grid=method_grid) =
+    [(ex, st, val, name, par, seed, meth, kw) for name in pick(names)
+     for (par, meth) in grid(name; grid_kw...) for seed in SEEDS]
+
+"""一部の手法だけを実行したときは、既存の CSV からその手法の行を除いて新しい行を足す。"""
+function merge_rows(path, rows)
+    (PARTIAL && isfile(path)) || return rows
+    d = load_rows(path)
+    done = Set(r[4] for r in rows)
+    old = [Any[d[h][i] for h in HEADER] for i in eachindex(d["method"]) if !(d["method"][i] in done)]
+    return vcat(old, rows)
+end
 
 function experiment(ex)
     jobs = if ex == "base"
@@ -32,14 +53,20 @@ function experiment(ex)
         reduce(vcat, [jobs_for(ex, "observed", lab, METHOD_ORDER; kw=(idx=idx,))
                       for (lab, idx) in (("xyz", 1:3), ("xz", [1, 3]), ("x", [1]))])
     elseif ex == "ensemble"
-        vcat(reduce(vcat, [jobs_for(ex, "members", m, ["EnKF-PO", "ETKF", "LETKF"]; grid_kw=(m=m,)) for m in (3, 5, 10, 20, 40)]),
+        vcat(reduce(vcat, [jobs_for(ex, "members", m, ["EnKF-PO", "ETKF", "LETKF", "IEnKF", "EnKF-N", "Hybrid-EnVar"]; grid_kw=(m=m,))
+                           for m in (3, 5, 10, 20, 40)]),
+             # LPF は Lorenz-63 では局所化半径 ∞（= 毎回リサンプリングする PF）が最良になるので、ここでは PF だけを走査する
              reduce(vcat, [jobs_for(ex, "members", n, ["PF"]; grid_kw=(n=n,)) for n in (10, 30, 100, 300, 1000)]))
     elseif ex == "window"
         reduce(vcat, [jobs_for(ex, "window", w, ["4D-Var"]; grid_kw=(window=w,)) for w in (1, 2, 4, 8, 12)])
+    elseif ex == "l96"
+        jobs_for(ex, "l96", 0, METHOD_ORDER; grid=method_grid96)
     end
+    isempty(jobs) && return @info "experiment $ex: nothing to run" 
     @info "experiment $ex: $(length(jobs)) runs on $(Threads.nthreads()) threads"
     t = @elapsed rows = run_jobs(jobs)
-    save_rows(joinpath(OUT, "$ex.csv"), rows)
+    path = joinpath(OUT, "$ex.csv")
+    save_rows(path, merge_rows(path, rows))
     @info @sprintf("experiment %s done in %.0f s", ex, t)
 end
 
@@ -75,7 +102,7 @@ function best_param(d, name; setting=nothing)
     return pars[argmin(score.(pars))]
 end
 
-const ALL = ["base", "interval", "sigma", "partial", "ensemble", "window", "cost"]
+const ALL = ["base", "interval", "sigma", "partial", "ensemble", "window", "cost", "l96"]
 for ex in (isempty(ARGS) ? ALL : ARGS)
     ex == "cost" ? cost_experiment() : experiment(ex)
 end

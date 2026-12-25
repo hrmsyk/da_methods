@@ -18,10 +18,14 @@ mkpath(FIG)
 const METHOD_COLORS = Dict(
     "3D-Var" => colorant"#E69F00", "4D-Var" => colorant"#D55E00", "EKF" => colorant"#0072B2",
     "EnKF-PO" => colorant"#56B4E9", "ETKF" => colorant"#009E73", "LETKF" => colorant"#78BF40",
-    "PF" => colorant"#CC79A7")
+    "PF" => colorant"#CC79A7",
+    # 追加した手法（Paul Tol の muted パレットから）
+    "IEnKF" => colorant"#117733", "EnKF-N" => colorant"#332288", "Hybrid-EnVar" => colorant"#882255",
+    "LPF" => colorant"#999933")
 const METHOD_MARKERS = Dict(
     "3D-Var" => :circle, "4D-Var" => :diamond, "EKF" => :utriangle, "EnKF-PO" => :square,
-    "ETKF" => :pentagon, "LETKF" => :dtriangle, "PF" => :star5)
+    "ETKF" => :pentagon, "LETKF" => :dtriangle, "PF" => :star5,
+    "IEnKF" => :hexagon, "EnKF-N" => :rtriangle, "Hybrid-EnVar" => :ltriangle, "LPF" => :star4)
 
 # 1 in = 100 px として size を指定し、dpi で解像度を決める
 inch(w, h) = (round(Int, 100w), round(Int, 100h))
@@ -69,6 +73,9 @@ function plotted_methods(s, names)
     return [(n, n) for n in names]
 end
 
+# 図 1 は講義向けなので、もとの 7 手法だけを描く（11 本では見分けにくい）
+const ORIGINAL_METHODS = [n for n in METHOD_ORDER if !(n in NEW_METHODS)]
+
 # ------------------------------------------------------------------
 # 図 1：時系列（講義向け）
 # ------------------------------------------------------------------
@@ -83,7 +90,7 @@ function fig_timeseries(base)
     scatter!(p1, e.obs_steps[ow] .* MODEL.dt, e.yo[1, ow]; color=:white, markerstrokecolor=:black,
              ms=3, label="observation")
     res = Dict{String,Any}()
-    for name in METHOD_ORDER
+    for name in ORIGINAL_METHODS
         par = base[(0, name)][1]
         meth = Dict(method_grid(name))[par]
         res[name] = assimilate(meth, e; rng=Xoshiro(1001))
@@ -98,7 +105,7 @@ function fig_timeseries(base)
     movavg(v) = [mean(v[max(1, i - k + 1):i]) for i in eachindex(v)]
     p2 = plot(; yscale=:log10, ylabel="RMSE (1-unit moving mean)", xlabel="time (model time units)",
               title="Error stays below observation error after spin-up", legend=:outerright)
-    for name in METHOD_ORDER
+    for name in ORIGINAL_METHODS
         plot!(p2, t[k:end], movavg(rmse(res[name].xa, e.xt))[k:end]; color=METHOD_COLORS[name],
               lw=0.8, label=name)
     end
@@ -113,8 +120,8 @@ end
 # ------------------------------------------------------------------
 function fig_base(base)
     names = methods_in(base)
-    p = plot(; size=inch(3.5, 2.8), ylabel="time-mean RMSE", legend=:topright,
-             title="Flow-dependent methods beat 3D-Var",
+    p = plot(; size=inch(7.2, 2.8), ylabel="time-mean RMSE", legend=:topright,
+             title="Flow-dependent methods beat 3D-Var; IEnKF is the most accurate",
              xticks=(1:length(names), names), xrotation=35, xlims=(0.4, length(names) + 0.6))
     for (j, name) in enumerate(names)
         par, m, sd, sp, _, r = base[(0, name)]
@@ -148,7 +155,7 @@ function sens_panel(s, xs; xlabel, title, xticks=nothing, legend=false, xscale=:
     return p
 end
 
-const LOGTICKS = ([0.1, 0.2, 0.5, 1, 2, 5], ["0.1", "0.2", "0.5", "1", "2", "5"])
+const LOGTICKS = ([0.05, 0.1, 0.2, 0.5, 1, 2, 5], ["0.05", "0.1", "0.2", "0.5", "1", "2", "5"])
 
 function fig_sensitivity(si, ss, sp)
     p1 = sens_panel(si, [4, 8, 16, 24]; xlabel="observation interval (steps of 0.01)",
@@ -161,7 +168,7 @@ function fig_sensitivity(si, ss, sp)
     p3 = sens_panel(sp, ["xyz", "xz", "x"]; xlabel="observed variables", title="Fewer observed variables",
                     xticks=["x, y, z", "x, z", "x only"], legend=:outerright)
     for q in (p1, p2, p3)
-        plot!(q; yticks=LOGTICKS, ylims=(0.08, 8))
+        plot!(q; yticks=LOGTICKS, ylims=(0.05, 8))
     end
     p = plot(p1, p2, p3; layout=grid(1, 3; widths=[0.29, 0.29, 0.42]), size=inch(7.2, 2.6),
              left_margin=3Plots.mm, bottom_margin=4Plots.mm)
@@ -175,7 +182,7 @@ function fig_ensemble_window(se, sw)
     ms = sort(unique(k[1] for k in keys(se)))
     p1 = plot(; xscale=:log10, yscale=:log10, xlabel="ensemble members / particles",
               ylabel="best-tuned RMSE", title="PF overtakes EnKF beyond ~300 particles", legend=:topright)
-    for (name, lab) in plotted_methods(se, ["EnKF-PO", "ETKF", "LETKF", "PF"])
+    for (name, lab) in plotted_methods(se, ["EnKF-PO", "ETKF", "LETKF", "IEnKF", "EnKF-N", "Hybrid-EnVar", "PF"])
         xs = [x for x in ms if haskey(se, (x, name))]
         ys = [se[(x, name)][2] for x in xs]
         plot!(p1, xs, replace(ys, Inf => NaN); color=METHOD_COLORS[name], marker=METHOD_MARKERS[name], ms=3.5,
@@ -199,8 +206,9 @@ end
 # 図 5：計算コストと精度
 # ------------------------------------------------------------------
 # 文字の位置（時間の倍率, RMSE のずらし幅, 揃え）。点が近い手法の文字が重ならないようにする
-const COST_LABEL_POS = Dict("4D-Var" => (1.0, -0.075, :center), "EnKF-PO" => (1.0, 0.085, :center),
-                            "ETKF" => (1.0, -0.075, :center), "LETKF" => (1.3, 0.0, :left))
+const COST_LABEL_POS = Dict("4D-Var" => (0.8, 0.0, :right), "EnKF-PO" => (0.8, 0.0, :right),
+                            "ETKF" => (1.0, -0.09, :center), "LETKF" => (1.3, 0.0, :left),
+                            "EnKF-N" => (1.3, 0.05, :left), "IEnKF" => (1.3, -0.04, :left))
 # 淡い色の文字は濃くして読みやすくする
 label_color(name::AbstractString) = get(Dict("3D-Var" => colorant"#9A6A00", "LETKF" => colorant"#3F7A16",
                                              "EnKF-PO" => colorant"#2B7FB0", "PF" => colorant"#A8487F"),
@@ -224,6 +232,29 @@ function fig_cost(sc)
 end
 
 # ------------------------------------------------------------------
+# 図 6：Lorenz-96（40 変数）での比較
+# ------------------------------------------------------------------
+function fig_l96(s)
+    names = methods_in(s)
+    p = plot(; size=inch(7.2, 2.8), ylabel="time-mean RMSE", legend=:bottomleft, yscale=:log10,
+             title="Lorenz-96 (40 variables, m = 10): global ensemble filters diverge without localization",
+             xticks=(1:length(names), names), xrotation=35, xlims=(0.4, length(names) + 0.6))
+    for (j, name) in enumerate(names)
+        par, m, sd, sp, _, r = s[(0, name)]
+        rr = replace(r, NaN => 20.0)
+        x = j .+ 0.08 .* (range(-1, 1; length=length(rr)))
+        scatter!(p, x, rr; color=METHOD_COLORS[name], marker=METHOD_MARKERS[name], ms=3,
+                 markerstrokecolor=METHOD_COLORS[name], alpha=0.6, label="")
+        isfinite(m) && plot!(p, [j - 0.25, j + 0.25], [m, m]; color=:black, lw=1.5, label="")
+    end
+    hline!(p, [1.0]; color=:gray, ls=:dash, lw=1, label="observation error σₒ = 1")
+    plot!(p, [NaN], [NaN]; color=:black, lw=1.5, label="mean of 5 seeds")
+    plot!(p; yticks=([0.05, 0.1, 0.2, 0.5, 1, 2, 5], ["0.05", "0.1", "0.2", "0.5", "1", "2", "5"]), ylims=(0.05, 8),
+          bottom_margin=4Plots.mm, left_margin=3Plots.mm)
+    savefig_fmt(p, "fig6_l96")
+end
+
+# ------------------------------------------------------------------
 load(name) = best_summary(load_rows(joinpath(RES, "$name.csv")))
 base = load("base")
 fig_timeseries(base)
@@ -231,3 +262,4 @@ fig_base(base)
 isfile(joinpath(RES, "interval.csv")) && fig_sensitivity(load("interval"), load("sigma"), load("partial"))
 isfile(joinpath(RES, "window.csv")) && fig_ensemble_window(load("ensemble"), load("window"))
 isfile(joinpath(RES, "cost.csv")) && fig_cost(load("cost"))
+isfile(joinpath(RES, "l96.csv")) && fig_l96(load("l96"))

@@ -19,7 +19,9 @@ const BASE = (obs_interval=8, σo=sqrt(2.0), idx=1:3, m=10, n=100, window=4)
 
 const BC = climatology_cov(MODEL; nsamples=5000)
 
-const METHOD_ORDER = ["3D-Var", "4D-Var", "EKF", "EnKF-PO", "ETKF", "LETKF", "PF"]
+const METHOD_ORDER = ["3D-Var", "4D-Var", "EKF", "EnKF-PO", "ETKF", "LETKF", "PF",
+                      "IEnKF", "EnKF-N", "Hybrid-EnVar", "LPF"]
+const NEW_METHODS = ["IEnKF", "EnKF-N", "Hybrid-EnVar", "LPF"]   # 後から追加した手法
 
 """シード `seed` の双子実験。真値の初期値もシードごとに変える。"""
 function twin(seed; obs_interval=BASE.obs_interval, σo=BASE.σo, idx=BASE.idx, nsteps=NSTEPS)
@@ -51,6 +53,63 @@ function method_grid(name; m=BASE.m, n=BASE.n, window=BASE.window)
         return [("infl=$ρ,r=$r", LETKF(; m, inflation=ρ, loc_radius=r)) for ρ in infl for r in (0.5, 1.0, 2.0, Inf)]
     elseif name == "PF"
         return [("jitter=$j", ParticleFilter(; n, jitter=j)) for j in (0.02, 0.05, 0.1, 0.2, 0.3, 0.5)]
+    elseif name == "IEnKF"
+        return [("infl=$ρ", IEnKF(; m, inflation=ρ)) for ρ in infl]
+    elseif name == "EnKF-N"
+        return [("none", EnKF_N(; m))]       # インフレーションを持たないので調整するパラメータはない
+    elseif name == "Hybrid-EnVar"
+        return [("alpha=$α,beta=$β,infl=$ρ", HybridEnVar(α * BC; β, m, inflation=ρ))
+                for α in (0.005, 0.01, 0.02, 0.05) for β in (0.25, 0.5, 0.75) for ρ in (1.0, 1.05, 1.1)]
+    elseif name == "LPF"
+        return [("jitter=$j,r=$r", LocalParticleFilter(; n, jitter=j, loc_radius=r))
+                for j in (0.02, 0.05, 0.1, 0.2, 0.3, 0.5) for r in (1.0, 2.0, Inf)]
+    end
+    error("unknown method $name")
+end
+
+# ------------------------------------------------------------------
+# Lorenz-96 での比較（空間構造があり、局所化の効果が見える設定）
+#   n = 40, F = 8, dt = 0.05、全成分を毎ステップ観測、σo = 1、
+#   2000 ステップ（先頭 500 ステップは評価から除く）、アンサンブル 10、粒子 100、シード 5 個。
+# ------------------------------------------------------------------
+const MODEL96 = Lorenz96()
+const NSTEPS96 = 2000
+const BC96 = climatology_cov(MODEL96; nsamples=3000)
+
+function twin96(seed; nsteps=NSTEPS96)
+    rng = Xoshiro(seed)
+    x_init = 8.0 .+ randn(rng, 40)
+    return make_twin(MODEL96; nsteps, obs_interval=1, obs=LinearObs(40; σo=1.0), x_init, σb0=1.0, rng)
+end
+
+"""Lorenz-96 用のパラメータ格子。局所化する手法は局所化半径（格子間隔の数）も走査する。"""
+function method_grid96(name; m=10, n=100)
+    infl = (1.0, 1.02, 1.05, 1.1, 1.2)
+    rs = (2.0, 4.0, 6.0)
+    if name == "3D-Var"
+        return [("alpha=$α", ThreeDVar(α * BC96)) for α in (0.01, 0.02, 0.05, 0.1, 0.2)]
+    elseif name == "4D-Var"
+        return [("alpha=$α", FourDVar(α * BC96; window=4)) for α in (0.01, 0.02, 0.05, 0.1)]
+    elseif name == "EKF"
+        return [("infl=$ρ", EKF(inflation=ρ)) for ρ in (1.0, 1.01, 1.02, 1.05, 1.1)]
+    elseif name == "EnKF-PO"
+        return [("infl=$ρ", EnKF_PO(; m, inflation=ρ)) for ρ in infl]
+    elseif name == "ETKF"
+        return [("infl=$ρ", ETKF(; m, inflation=ρ)) for ρ in infl]
+    elseif name == "LETKF"
+        return [("infl=$ρ,r=$r", LETKF(; m, inflation=ρ, loc_radius=r)) for ρ in infl for r in rs]
+    elseif name == "PF"
+        return [("jitter=$j", ParticleFilter(; n, jitter=j)) for j in (0.05, 0.1, 0.2, 0.3, 0.5)]
+    elseif name == "IEnKF"
+        return [("infl=$ρ", IEnKF(; m, inflation=ρ)) for ρ in infl]
+    elseif name == "EnKF-N"
+        return [("r=$r", EnKF_N(; m, loc_radius=r)) for r in (rs..., Inf)]
+    elseif name == "Hybrid-EnVar"
+        return [("alpha=$α,beta=$β,infl=$ρ,r=4.0", HybridEnVar(α * BC96; β, m, inflation=ρ, loc_radius=4.0))
+                for α in (0.02, 0.05, 0.1) for β in (0.25, 0.5, 0.75) for ρ in (1.02, 1.05, 1.1)]
+    elseif name == "LPF"
+        return [("jitter=$j,r=$r", LocalParticleFilter(; n, jitter=j, loc_radius=r))
+                for j in (0.1, 0.2, 0.3) for r in (1.0, 2.0, 4.0)]
     end
     error("unknown method $name")
 end
@@ -69,7 +128,7 @@ function run_jobs(jobs)
     done = Threads.Atomic{Int}(0)
     Threads.@threads :dynamic for k in eachindex(jobs)
         (ex, st, val, name, par, seed, meth, kw) = jobs[k]
-        e = twin(seed; kw...)
+        e = ex == "l96" ? twin96(seed; kw...) : twin(seed; kw...)
         rows[k] = try
             r = assimilate(meth, e; rng=Xoshiro(1000 + seed))
             rm = mean_rmse(r, e; skip=SKIP)

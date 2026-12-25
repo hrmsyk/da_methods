@@ -40,6 +40,25 @@
 - Snyder, C., Bengtsson, T., Bickel, P., & Anderson, J. (2008). Obstacles to high-dimensional particle filtering. *Monthly Weather Review*, 136, 4629–4640. [doi:10.1175/2008MWR2529.1](https://doi.org/10.1175/2008MWR2529.1)
 - van Leeuwen, P. J. (2009). Particle filtering in geophysical systems. *Monthly Weather Review*, 137, 4089–4114. [doi:10.1175/2009MWR2835.1](https://doi.org/10.1175/2009MWR2835.1)
 
+## 新しい手法（5 章）
+
+- Sakov, P., Oliver, D. S., & Bertino, L. (2012). An iterative EnKF for strongly nonlinear systems. *Monthly Weather Review*, 140, 1988–2004. [doi:10.1175/MWR-D-11-00176.1](https://doi.org/10.1175/MWR-D-11-00176.1)
+- Bocquet, M., & Sakov, P. (2012). Combining inflation-free and iterative ensemble Kalman filters for strongly nonlinear systems. *Nonlinear Processes in Geophysics*, 19, 383–399. [doi:10.5194/npg-19-383-2012](https://doi.org/10.5194/npg-19-383-2012)
+- Bocquet, M., & Sakov, P. (2014). An iterative ensemble Kalman smoother. *Quarterly Journal of the Royal Meteorological Society*, 140, 1521–1535. [doi:10.1002/qj.2236](https://doi.org/10.1002/qj.2236)
+- Bocquet, M. (2011). Ensemble Kalman filtering without the intrinsic need for inflation. *Nonlinear Processes in Geophysics*, 18, 735–750. [doi:10.5194/npg-18-735-2011](https://doi.org/10.5194/npg-18-735-2011)
+- Bocquet, M., Raanes, P. N., & Hannart, A. (2015). Expanding the validity of the ensemble Kalman filter without the intrinsic need for inflation. *Nonlinear Processes in Geophysics*, 22, 645–662. [doi:10.5194/npg-22-645-2015](https://doi.org/10.5194/npg-22-645-2015)
+- Raanes, P. N., Bocquet, M., & Carrassi, A. (2019). Adaptive covariance inflation in the ensemble Kalman filter by Gaussian scale mixtures. *Quarterly Journal of the Royal Meteorological Society*, 145, 53–75. [doi:10.1002/qj.3386](https://doi.org/10.1002/qj.3386)
+- Hamill, T. M., & Snyder, C. (2000). A hybrid ensemble Kalman filter–3D variational analysis scheme. *Monthly Weather Review*, 128, 2905–2919. [doi:10.1175/1520-0493(2000)128<2905:AHEKFV>2.0.CO;2](https://doi.org/10.1175/1520-0493%282000%29128%3C2905%3AAHEKFV%3E2.0.CO%3B2)
+- Lorenc, A. C. (2003). The potential of the ensemble Kalman filter for NWP—a comparison with 4D-Var. *Quarterly Journal of the Royal Meteorological Society*, 129, 3183–3203. [doi:10.1256/qj.02.132](https://doi.org/10.1256/qj.02.132)
+- Buehner, M. (2005). Ensemble-derived stationary and flow-dependent background-error covariances: Evaluation in a quasi-operational NWP setting. *Quarterly Journal of the Royal Meteorological Society*, 131, 1013–1043. [doi:10.1256/qj.04.15](https://doi.org/10.1256/qj.04.15)
+- Wang, X., Barker, D. M., Snyder, C., & Hamill, T. M. (2008). A hybrid ETKF–3DVAR data assimilation scheme for the WRF model. Part I: Observing system simulation experiment. *Monthly Weather Review*, 136, 5116–5131. [doi:10.1175/2008MWR2444.1](https://doi.org/10.1175/2008MWR2444.1)
+- Liu, C., Xiao, Q., & Wang, B. (2008). An ensemble-based four-dimensional variational data assimilation scheme. Part I: Technical formulation and preliminary test. *Monthly Weather Review*, 136, 3363–3373. [doi:10.1175/2008MWR2312.1](https://doi.org/10.1175/2008MWR2312.1)
+- Penny, S. G., & Miyoshi, T. (2016). A local particle filter for high-dimensional geophysical systems. *Nonlinear Processes in Geophysics*, 23, 391–405. [doi:10.5194/npg-23-391-2016](https://doi.org/10.5194/npg-23-391-2016)
+- Poterjoy, J. (2016). A localized particle filter for high-dimensional nonlinear systems. *Monthly Weather Review*, 144, 59–76. [doi:10.1175/MWR-D-15-0163.1](https://doi.org/10.1175/MWR-D-15-0163.1)
+- Poterjoy, J., Wicker, L., & Buehner, M. (2019). Progress toward the application of a localized particle filter for numerical weather prediction. *Monthly Weather Review*, 147, 1107–1126. [doi:10.1175/MWR-D-17-0344.1](https://doi.org/10.1175/MWR-D-17-0344.1)
+- Farchi, A., & Bocquet, M. (2018). Review article: Comparison of local particle filters and new implementations. *Nonlinear Processes in Geophysics*, 25, 765–807. [doi:10.5194/npg-25-765-2018](https://doi.org/10.5194/npg-25-765-2018)
+- van Leeuwen, P. J., Künsch, H. R., Nerger, L., Potthast, R., & Reich, S. (2019). Particle filters for high-dimensional geoscience applications: A review. *Quarterly Journal of the Royal Meteorological Society*, 145, 2335–2365. [doi:10.1002/qj.3551](https://doi.org/10.1002/qj.3551)
+
 ## 教科書・レビュー
 
 - Kalnay, E. (2003). *Atmospheric Modeling, Data Assimilation and Predictability*. Cambridge University Press. [doi:10.1017/CBO9780511802270](https://doi.org/10.1017/CBO9780511802270)
