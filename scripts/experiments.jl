@@ -44,7 +44,7 @@ end
 
 function experiment(ex)
     jobs = if ex == "base"
-        jobs_for("base", "base", 0, METHOD_ORDER)
+        jobs_for("base", "base", 0, ALL_METHODS)
     elseif ex == "interval"
         reduce(vcat, [jobs_for(ex, "obs_interval", k, METHOD_ORDER; kw=(obs_interval=k,)) for k in (4, 8, 16, 24)])
     elseif ex == "sigma"
@@ -60,7 +60,7 @@ function experiment(ex)
     elseif ex == "window"
         reduce(vcat, [jobs_for(ex, "window", w, ["4D-Var"]; grid_kw=(window=w,)) for w in (1, 2, 4, 8, 12)])
     elseif ex == "l96"
-        jobs_for(ex, "l96", 0, METHOD_ORDER; grid=method_grid96)
+        jobs_for(ex, "l96", 0, ALL_METHODS; grid=method_grid96)
     end
     isempty(jobs) && return @info "experiment $ex: nothing to run" 
     @info "experiment $ex: $(length(jobs)) runs on $(Threads.nthreads()) threads"
