@@ -22,13 +22,13 @@ const METHOD_COLORS = Dict(
     # 追加した手法（Paul Tol の muted パレットから）
     "IEnKF" => colorant"#117733", "EnKF-N" => colorant"#332288", "Hybrid-EnVar" => colorant"#882255",
     "LPF" => colorant"#999933", "RC-obs" => colorant"#785EF0",
-    "EnKS" => colorant"#44AA99", "IEnKS" => colorant"#0B3D1E", "EAKF" => colorant"#6699CC", "RHF" => colorant"#CC3311",
+    "LETKF+1" => colorant"#C2185B", "LETKF (2m)" => colorant"#78BF40", "EnKS" => colorant"#44AA99", "IEnKS" => colorant"#0B3D1E", "EAKF" => colorant"#6699CC", "RHF" => colorant"#CC3311",
     "Weak 4D-Var" => colorant"#8C510A", "4DEnVar" => colorant"#AA4499")
 const METHOD_MARKERS = Dict(
     "3D-Var" => :circle, "4D-Var" => :diamond, "EKF" => :utriangle, "EnKF-PO" => :square,
     "ETKF" => :pentagon, "LETKF" => :dtriangle, "PF" => :star5,
     "IEnKF" => :hexagon, "EnKF-N" => :rtriangle, "Hybrid-EnVar" => :ltriangle, "LPF" => :star4, "RC-obs" => :hexagon,
-    "EnKS" => :pentagon, "IEnKS" => :hexagon, "EAKF" => :circle, "RHF" => :star5, "Weak 4D-Var" => :rect, "4DEnVar" => :utriangle)
+    "LETKF+1" => :diamond, "LETKF (2m)" => :utriangle, "EnKS" => :pentagon, "IEnKS" => :hexagon, "EAKF" => :circle, "RHF" => :star5, "Weak 4D-Var" => :rect, "4DEnVar" => :utriangle)
 
 # 1 in = 100 px として size を指定し、dpi で解像度を決める
 inch(w, h) = (round(Int, 100w), round(Int, 100h))
@@ -346,7 +346,7 @@ function fig_forecast_da()
 end
 
 # ------------------------------------------------------------------
-# 図 9〜12：extended_experiments.jl の結果
+# 図 9〜13：extended_experiments.jl の結果
 # ------------------------------------------------------------------
 """設定 `setting`・値 `v`・手法 `name` で、`col`（"rmse" か "rmse_filter"）のシード平均が最小のパラメータの値（シードごと）。"""
 function best_of(d, setting, v, name; col="rmse")
@@ -406,6 +406,20 @@ function fig_nonlinear()
     savefig_fmt(plot(q, p; layout=grid(1, 2; widths=[0.42, 0.58]), size=inch(7.2, 3.0), left_margin=3Plots.mm, bottom_margin=4Plots.mm), "fig10_nonlinear_obs")
 end
 
+"""解き直しを 1 回加えた LETKF と観測間隔。"LETKF (2m)" はメンバー数を 2 倍にした LETKF で、モデルの計算量が LETKF+1 と同じ。"""
+function fig_resolve()
+    d = read_table("resolve")
+    panels = map((("l96", [1, 2, 4, 6], "(a) Lorenz-96 (localized)", 0.75), ("l63", [4, 8, 16, 24], "(b) Lorenz-63 (no localization)", 1.3))) do (st, ks, title, top)
+        p = plot(; xlabel="observation interval (steps)", ylabel="best-tuned RMSE", title, xticks=ks, ylims=(0, top), legend=:topleft)
+        best_line!(p, d, st, ks, "LETKF"; label="LETKF, 10 members")
+        best_line!(p, d, st, ks, "LETKF (2m)"; ls=:dash, label="LETKF, 20 members")
+        best_line!(p, d, st, ks, "LETKF+1"; label="LETKF+1, 10 members")
+        st == "l63" && best_line!(p, d, st, ks, "IEnKF"; ls=:dot, label="IEnKF, 10 members")
+        p
+    end
+    savefig_fmt(plot(panels...; layout=(1, 2), size=inch(7.2, 3.2), left_margin=3Plots.mm, bottom_margin=4Plots.mm), "fig13_resolve")
+end
+
 function fig_modelerror()
     d = read_table("modelerror")
     ws = [1, 2, 4, 8]
@@ -462,5 +476,6 @@ isfile(joinpath(RES, "forecast_valid_l96.csv")) && fig_forecast()
 isfile(joinpath(RES, "forecast_da_l96.csv")) && fig_forecast_da()
 isfile(joinpath(RES, "smoother.csv")) && fig_smoother()
 isfile(joinpath(RES, "nonlinear.csv")) && fig_nonlinear()
+isfile(joinpath(RES, "resolve.csv")) && fig_resolve()
 isfile(joinpath(RES, "modelerror.csv")) && fig_modelerror()
 isfile(joinpath(RES, "noisy.csv")) && isfile(joinpath(RES, "hybrid.csv")) && fig_learning()
