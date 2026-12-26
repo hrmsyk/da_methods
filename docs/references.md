@@ -109,6 +109,13 @@ IEnKS（Bocquet & Sakov 2014）、4DEnVar（Liu et al. 2008）、同化と学習
 - Chakraborty, D., Mohan, A. T., & Maulik, R. (2025). Binned spectral power loss for improved prediction of chaotic systems. [arXiv:2502.00472](https://arxiv.org/abs/2502.00472)
 - Tanaka, G., Matsumori, T., Yoshida, H., & Aihara, K. (2022). Reservoir computing with diverse timescales for prediction of multiscale dynamics. *Physical Review Research*, 4, L032014. [doi:10.1103/PhysRevResearch.4.L032014](https://doi.org/10.1103/PhysRevResearch.4.L032014)
 
+## 大気モデルでの同化（10 章）
+
+- Klöwer, M., Gelbrecht, M., Hotta, D., Willmert, J., Silvestri, S., Wagner, G. L., White, A., Hatfield, S., Kimpson, T., Constantinou, N. C., & Hill, C. (2024). SpeedyWeather.jl: Reinventing atmospheric general circulation models towards interactivity and extensibility. *Journal of Open Source Software*, 9, 6323. [doi:10.21105/joss.06323](https://doi.org/10.21105/joss.06323)
+- Molteni, F. (2003). Atmospheric simulations using a GCM with simplified physical parametrizations. I: model climatology and variability in multi-decadal experiments. *Climate Dynamics*, 20, 175–191. [doi:10.1007/s00382-002-0268-2](https://doi.org/10.1007/s00382-002-0268-2)
+- Kotsuki, S., Miyoshi, T., Kondo, K., & Potthast, R. (2022). A local particle filter and its Gaussian mixture extension implemented with minor modifications to the LETKF. *Geoscientific Model Development*, 15, 8325–8348. [doi:10.5194/gmd-15-8325-2022](https://doi.org/10.5194/gmd-15-8325-2022)
+- Whitaker, J. S., & Hamill, T. M. (2012). Evaluating methods to account for system errors in ensemble data assimilation. *Monthly Weather Review*, 140, 3078–3089. [doi:10.1175/MWR-D-11-00276.1](https://doi.org/10.1175/MWR-D-11-00276.1)
+
 ## 教科書・レビュー
 
 - Kalnay, E. (2003). *Atmospheric Modeling, Data Assimilation and Predictability*. Cambridge University Press. [doi:10.1017/CBO9780511802270](https://doi.org/10.1017/CBO9780511802270)

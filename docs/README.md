@@ -15,6 +15,7 @@
 | [7. 条件を外した手法](07_extended_methods.md) | スムーザー（EnKS・IEnKS）、非線形な観測と RHF、弱拘束 4D-Var、4DEnVar、ノイズのある観測からの学習、物理モデルとのハイブリッド予測 | 01_variational（弱拘束 4D-Var・4DEnVar）、02_kalman_filters（スムーザー・RHF）、04_reservoir_computing（ノイズ・ハイブリッド） |
 | [8. アトラクタの制約を使う手法](08_attractor.md) | リヤプノフ指数とアトラクタの次元、不安定部分空間での同化（AUS）、アトラクタへの射影、オートエンコーダ | 07_attractor |
 | [9. 低周波と高周波に分けて学習する](09_frequency_bands.md) | 予測に使える分け方、両帯域の入力・帯域ごとの予測・高周波の除去の比較、未来の情報の混入 | 04_reservoir_computing |
-| [参考文献](references.md) | 全章の文献一覧（DOI つき） | 全ノートブック（全手法の比較は 08_comparison） |
+| [10. 大気モデルでの同化](10_speedyweather.md) | 全球大気モデル SpeedyWeather.jl での双子実験、球面上の LETKF、自動微分（Enzyme）による勾配と 4D-Var | 08_speedyweather |
+| [参考文献](references.md) | 全章の文献一覧（DOI つき） | 全ノートブック（全手法の比較は 09_comparison） |
 
 数式は GitHub の Markdown 数式表示（`$…$`、`$$…$$`）で書いています。
