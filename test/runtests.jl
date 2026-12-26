@@ -90,3 +90,4 @@ end
 include("test_methods.jl")
 include("test_models.jl")
 include("test_forecast.jl")
+include("test_attractor.jl")
