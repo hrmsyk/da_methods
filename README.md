@@ -31,7 +31,7 @@ Lorenz-63、Lorenz-96、2 スケール Lorenz-96 モデルを対象に、各種�
 | [01_variational](notebooks/01_variational.ipynb) | 変分法：3D-Var（コスト関数と最適内挿、B の調整）、4D-Var（随伴による勾配、自動微分・差分との比較、同化窓とコスト関数の多峰性）、弱拘束 4D-Var（モデル誤差）、4DEnVar | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/01_variational.ipynb) |
 | [02_kalman_filters](notebooks/02_kalman_filters.ipynb) | カルマンフィルタ系：EKF とインフレーション、EnKF（PO 法）、ETKF、LETKF と局所化（Lorenz-96 で効果を確認）、IEnKF（観測間隔と非線形性）、EnKF-N（インフレーションの自動調整）、ハイブリッド EnVar（β の効果）、スムーザー（EnKS・IEnKS）、非線形な観測と RHF | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/02_kalman_filters.ipynb) |
 | [03_particle_filter](notebooks/03_particle_filter.ipynb) | 粒子フィルタ：重み付き粒子、重みの縮退と有効粒子数、リサンプリングと jitter、粒子数、局所粒子フィルタ（Lorenz-96） | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/03_particle_filter.ipynb) |
-| [04_reservoir_computing](notebooks/04_reservoir_computing.ipynb) | リザバーコンピューティング：リザバーの同期条件、リザバー観測器、RC による予測、学習データの長さ、ETKF への組み込み、ノイズのある観測からの学習、不完全な物理モデルとのハイブリッド予測 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/04_reservoir_computing.ipynb) |
+| [04_reservoir_computing](notebooks/04_reservoir_computing.ipynb) | リザバーコンピューティング：リザバーの同期条件、リザバー観測器、RC による予測、学習データの長さ、ETKF への組み込み、ノイズのある観測からの学習、不完全な物理モデルとのハイブリッド予測、低周波と高周波に分けた学習 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/04_reservoir_computing.ipynb) |
 | [05_time_series](notebooks/05_time_series.ipynb) | 時系列解析：AR・VAR・アナログ法・NVAR による予測、学習データの長さ、ETKF への組み込み | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/05_time_series.ipynb) |
 | [06_machine_learning](notebooks/06_machine_learning.ipynb) | 機械学習：多層ニューラルネット（MLP）と LSTM による予測、ETKF への組み込み | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/06_machine_learning.ipynb) |
 | [07_attractor](notebooks/07_attractor.ipynb) | アトラクタの制約を使う手法：リヤプノフ指数とアトラクタの次元、不安定部分空間での同化（EKF-AUS）と必要なアンサンブル数、アトラクタへの射影、オートエンコーダ | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/07_attractor.ipynb) |
@@ -39,7 +39,7 @@ Lorenz-63、Lorenz-96、2 スケール Lorenz-96 モデルを対象に、各種�
 
 ## 解説ドキュメント
 
-各モデルと同化手法の元になる数式と参考文献は [docs/](docs/README.md) にまとめています（[モデルと双子実験](docs/01_models.md)、[変分法](docs/02_variational.md)、[カルマンフィルタ系](docs/03_kalman.md)、[粒子フィルタ](docs/04_particle_filter.md)、[新しい手法](docs/05_new_methods.md)、[データから学習する手法](docs/06_data_driven.md)、[条件を外した手法](docs/07_extended_methods.md)、[アトラクタの制約を使う手法](docs/08_attractor.md)、[参考文献](docs/references.md)）。
+各モデルと同化手法の元になる数式と参考文献は [docs/](docs/README.md) にまとめています（[モデルと双子実験](docs/01_models.md)、[変分法](docs/02_variational.md)、[カルマンフィルタ系](docs/03_kalman.md)、[粒子フィルタ](docs/04_particle_filter.md)、[新しい手法](docs/05_new_methods.md)、[データから学習する手法](docs/06_data_driven.md)、[条件を外した手法](docs/07_extended_methods.md)、[アトラクタの制約を使う手法](docs/08_attractor.md)、[低周波と高周波に分けて学習する](docs/09_frequency_bands.md)、[参考文献](docs/references.md)）。
 
 ## インストール
 
@@ -165,6 +165,15 @@ f = train_forecaster_rafda(RandomFeatures(ridge=1e-6), Y, dt; σo=0.45, γ=0.1, 
 f = train_forecaster(ESN(), X, dt; physics=Lorenz63(ρ=29.4))
 ```
 
+低周波と高周波に分けて学習する（分割には各時刻までの値だけを使う）：
+
+```julia
+w = window_fft_weights(40, 20)                                        # 直近 40 個、周期 20 ステップで分ける
+f = train_forecaster(BandSplit(ESN(); weights=w), X, dt)              # 両帯域をまとめて入力
+f = train_band_forecaster(ESN(), X, dt; weights=w)                    # 帯域ごとに予測して足す
+f = train_lowpass_forecaster(ESN(ridge=1e-4), Y, dt; cutoff=10)       # 高周波を捨てる
+```
+
 ニューラルネットは Flux.jl などを使わずに書いてあるので、Colab でも追加のインストールは要りません。
 
 ## アトラクタの制約を使う手法
@@ -204,6 +213,8 @@ julia --project=scripts -t auto scripts/extended_experiments.jl  # 条件を外�
 julia --project=scripts scripts/figures.jl               # figures/*.png を出力（FIG_FORMAT=pdf で PDF）
 julia --project=scripts -t auto scripts/attractor_experiments.jl   # 約 25 分（4 スレッド）。アトラクタの制約を使う手法の比較
 julia --project=scripts scripts/attractor_figures.jl     # figures/fig_attractor_*.png を出力
+julia --project=scripts scripts/band_experiments.jl      # 約 1 時間半（4 プロセス）。低周波と高周波に分けた学習の比較
+julia --project=scripts scripts/band_figures.jl          # figures/fig_bands*.png を出力
 ```
 
 **設定**：dt = 0.01、観測間隔 8 ステップ（0.08 時間単位）、x, y, z をすべて観測、観測誤差 σₒ = √2、
@@ -307,6 +318,18 @@ Lorenz-96 の比較（図 6）は、40 変数をすべて毎ステップ観測�
 - ハイブリッド予測は、Lorenz-63 で 10.3 リヤプノフ時間（RC だけで 7.8、物理モデルだけで 0.9）、2 スケール Lorenz-96 で 6.1（同 4.9、1.3）（学習 10000 ステップ、図 12b, c）。同化に組み込むと、2 スケール Lorenz-96 の RMSE は物理モデルを使う ETKF の 0.63 から 0.31 に下がる（`results/hybrid_da.csv`）。
 
 どの実験も、全変数を観測し、観測誤差の大きさが正しく分かっている理想的な条件です。図 10b の LETKF・EAKF・EnKF-N と、図 11 の 4DEnVar の長い窓では、最良のパラメータが走査範囲の端にありました。
+
+### 低周波と高周波に分けた学習
+
+観測を低周波と高周波に分けてから学習すると予測がよくなるかを、2 スケール Lorenz-96 で調べました（[解説](docs/09_frequency_bands.md)）。
+
+![帯域に分けた学習](figures/fig_bands.png)
+
+**図**：有効予測時間（モデル時間、長いほどよい。10 シード、パラメータは別のシードで調整）。左から、ノイズなし、速い変数を 1 つ加えた観測、標準偏差の約 3 割のノイズ。
+
+- 両帯域の入力、帯域ごとの予測、高周波の除去のどれも、RC と LSTM のどちらでも、分割なしを確実には上回らなかった。多くの条件では予測できる時間が短くなった。
+- ノイズがあるときの LSTM では、両帯域の入力で平均 7% 伸びた（信頼区間は 0 を含む）が、周波数で分けずに過去の値を足すだけのほうが伸びた（12%）。
+- 分けるときに予測開始後の値も使ってしまうと、比べた 8 通りのすべてで精度が見かけ上よくなった。
 
 ## 可視化と比較
 

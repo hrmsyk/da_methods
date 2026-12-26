@@ -186,7 +186,7 @@ function train_forecaster(method::ForecastMethod, model::AbstractModel; ntrain::
 end
 
 """
-    forecast_skill(f, X; nlead, nstart=100, history=200, threshold=0.4)
+    forecast_skill(f, X; nlead, nstart=100, history=200, threshold=0.4, truth=X)
 
 検証用の軌道 `X`（nx×時刻、学習に使っていないもの）の上に等間隔に取った `nstart` 個の時刻から
 `nlead` ステップ先まで予測し、次を返す（NamedTuple）。
@@ -194,15 +194,19 @@ end
 - `rmse`  : 各リード時間（0…nlead ステップ）の RMSE（出発時刻と成分で平均）
 - `valid` : 出発時刻ごとの有効予測時間。誤差のノルムを気候学的なばらつき √E‖x − x̄‖² で割った値が
             初めて `threshold` を超えるまでの時間（モデル時間、超えなければ nlead·dt）
+
+`X` がノイズのある観測のときは、同じ時刻の真値を `truth` に渡すと、真値に対する誤差を返す。
 """
 function forecast_skill(f, X::AbstractMatrix; nlead::Integer, nstart::Integer=100,
-                        history::Integer=200, threshold::Real=0.4, dt::Real=f.dt)
+                        history::Integer=200, threshold::Real=0.4, dt::Real=f.dt,
+                        truth::AbstractMatrix=X)
+    size(truth) == size(X) || throw(DimensionMismatch("X と truth の大きさが異なります"))
     starts = round.(Int, range(history, size(X, 2) - nlead; length=nstart))
     H = cat((X[:, s-history+1:s] for s in starts)...; dims=3)
-    truth = cat((X[:, s:s+nlead] for s in starts)...; dims=3)
+    Xt = cat((truth[:, s:s+nlead] for s in starts)...; dims=3)
     P = forecast(f, H, nlead)
-    E2 = dropdims(sum(abs2, P .- truth; dims=1); dims=1)       # 時刻 × 出発時刻
-    scale = sqrt(sum(var(X; dims=2)))
+    E2 = dropdims(sum(abs2, P .- Xt; dims=1); dims=1)       # 時刻 × 出発時刻
+    scale = sqrt(sum(var(truth; dims=2)))
     valid = map(eachcol(E2)) do e
         k = findfirst(v -> !(sqrt(v) <= threshold * scale), e)
         (k === nothing ? nlead : k - 1) * dt
