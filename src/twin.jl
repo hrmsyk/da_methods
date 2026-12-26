@@ -1,11 +1,18 @@
 # 双子実験（identical twin experiment）の枠組み
 
 """
+    AbstractObs
+
+観測演算子と観測誤差をまとめた型。`LinearObs`（線形）と `NonlinearObs`（成分ごとに非線形）がある。
+"""
+abstract type AbstractObs end
+
+"""
     LinearObs(H, R)
 
 線形観測演算子 `H`（ny×nx）と観測誤差共分散 `R`（ny×ny）。
 """
-struct LinearObs{TH<:AbstractMatrix,TR<:AbstractMatrix}
+struct LinearObs{TH<:AbstractMatrix,TR<:AbstractMatrix} <: AbstractObs
     H::TH
     R::TR
 end
@@ -25,12 +32,59 @@ obs_dim(o::LinearObs) = size(o.H, 1)
 observe(o::LinearObs, x) = o.H * x
 
 """
+    NonlinearObs(f, nx; idx=1:nx, σo=1.0)
+
+状態の成分 `idx` を関数 `f`（スカラー → スカラー）で変換した値を、誤差標準偏差 `σo` で観測する：
+`y = f(x[idx]) + ε`, `ε ~ N(0, σo² I)`。例：`NonlinearObs(abs, 40)`, `NonlinearObs(x -> x^2 / 10, 40)`。
+
+アンサンブル手法（EnKF 系・粒子フィルタ・スムーザー・EAKF・RHF・4DEnVar）、EKF、4D-Var で使える。
+解析の式が線形の観測を前提にする 3D-Var とハイブリッド EnVar、学習のやり直しが要る RC-obs では使えない。
+"""
+struct NonlinearObs{F,TR<:AbstractMatrix} <: AbstractObs
+    f::F
+    idx::Vector{Int}
+    nx::Int
+    R::TR
+end
+NonlinearObs(f, nx::Integer; idx=1:nx, σo::Real=1.0) =
+    NonlinearObs(f, collect(Int, idx), Int(nx), Matrix{Float64}(σo^2 * I, length(idx), length(idx)))
+
+obs_dim(o::NonlinearObs) = length(o.idx)
+observe(o::NonlinearObs, x) = o.f.(x[o.idx])
+
+"""観測演算子の `x` でのヤコビアン（ny×nx）。線形なら H そのもの。"""
+obs_jacobian(o::LinearObs, x) = o.H
+function obs_jacobian(o::NonlinearObs, x)
+    J = zeros(eltype(x), length(o.idx), o.nx)
+    for (l, i) in enumerate(o.idx)
+        J[l, i] = ForwardDiff.derivative(o.f, x[i])
+    end
+    return J
+end
+
+"""アンサンブル `E`（nx×m）の各メンバーを観測空間に写した行列（ny×m）。"""
+observe_members(o::LinearObs, E::AbstractMatrix) = o.H * E
+observe_members(o::NonlinearObs, E::AbstractMatrix) = o.f.(E[o.idx, :])
+
+"""アンサンブル `x̄ + X` を観測空間に写した平均と摂動。線形なら `H x̄` と `H X`。"""
+observed_ensemble(o::LinearObs, xm, X) = (o.H * xm, o.H * X)
+function observed_ensemble(o::AbstractObs, xm, X)
+    Hy = observe_members(o, xm .+ X)
+    ym = vec(mean(Hy; dims=2))
+    return ym, Hy .- ym
+end
+
+"""観測が主に見ている状態成分の番号（観測の「位置」）。"""
+obs_locations(o::LinearObs) = [argmax(abs.(row)) for row in eachrow(o.H)]
+obs_locations(o::NonlinearObs) = o.idx
+
+"""
     TwinExperiment
 
 双子実験の設定と、真値・観測のデータ一式。
 
 - `model`        : 予報モデル
-- `obs`          : 観測演算子と観測誤差
+- `obs`          : 観測演算子と観測誤差（`AbstractObs`）
 - `nsteps`       : 同化期間のモデルステップ数
 - `obs_interval` : 観測間隔（モデルステップ数）
 - `xt`           : 真値 nx×(nsteps+1)（1 列目が初期時刻）
@@ -75,7 +129,7 @@ TwinExperiment(model, obs, nsteps, obs_interval, xt, obs_steps, yo, xb0, σb0) =
 真値モデルの時間刻みは予報モデルの時間刻みを割り切る必要がある（ステップ数は予報モデルで数える）。
 """
 function make_twin(model; nsteps::Integer=2000, obs_interval::Integer=8,
-                   obs::LinearObs=LinearObs(state_dim(model)),
+                   obs::AbstractObs=LinearObs(state_dim(model)),
                    spinup::Integer=1000, truth_model=model, x_init=default_x0(truth_model),
                    σb0::Real=1.0, rng::AbstractRNG=Xoshiro(0))
     if truth_model === model

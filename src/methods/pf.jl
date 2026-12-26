@@ -64,10 +64,10 @@ end
 
 effective_sample_size(w) = 1 / sum(abs2, w)
 
-function analysis!(st::ParticleState, method::ParticleFilter, obs::LinearObs, y, rng)
+function analysis!(st::ParticleState, method::ParticleFilter, obs::AbstractObs, y, rng)
     n = size(st.E, 2)
     Rinv = inv(obs.R)
-    innov = y .- obs.H * st.E
+    innov = y .- observe_members(obs, st.E)
     loglik = [-dot(innov[:, i], Rinv * innov[:, i]) / 2 for i in 1:n]
     lw = st.logw .+ loglik
     lw .-= maximum(lw)

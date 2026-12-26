@@ -30,7 +30,7 @@ end
 
 観測されている状態変数の番号（観測演算子の各行が主に見ている成分）。
 """
-observed_vars(exp::TwinExperiment) = [argmax(abs.(row)) for row in eachrow(exp.obs.H)]
+observed_vars(exp::TwinExperiment) = obs_locations(exp.obs)
 
 """
     obs_times(exp)

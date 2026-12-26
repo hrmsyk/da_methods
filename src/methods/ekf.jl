@@ -3,6 +3,7 @@
 #   予報：xf = M(xa),  Pf = ρ · M Pa Mᵀ + Q      （M は接線形モデル、ρ は乗算的インフレーション）
 #   解析：K = Pf Hᵀ (H Pf Hᵀ + R)⁻¹
 #         xa = xf + K (y − H xf),  Pa = (I − K H) Pf
+#         （観測演算子が非線形なら、H は予報値のまわりのヤコビアン）
 
 """
     EKF(; P0=nothing, Q=nothing, inflation=1.0, jac=:tl)
@@ -46,10 +47,10 @@ function forecast_step!(st::EKFState, method::EKF, model)
     return st
 end
 
-function analysis!(st::EKFState, ::EKF, obs::LinearObs, y, rng)
-    H, R = obs.H, obs.R
+function analysis!(st::EKFState, ::EKF, obs::AbstractObs, y, rng)
+    H, R = obs_jacobian(obs, st.x), obs.R
     K = st.P * H' / (H * st.P * H' + R)
-    st.x = st.x + K * (y - H * st.x)
+    st.x = st.x + K * (y - observe(obs, st.x))
     st.P = Matrix(Symmetric((I - K * H) * st.P))
     return st
 end

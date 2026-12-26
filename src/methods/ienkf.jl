@@ -56,19 +56,21 @@ function propagate_ensemble(model, E0::AbstractMatrix, k::Integer)
     return E
 end
 
-function analysis!(st::IEnKFState, method::IEnKF, obs::LinearObs, y, rng)
-    model = st.model
-    m = size(st.E0, 2)
-    x0 = vec(mean(st.E0; dims=2))
-    X0 = sqrt(method.inflation) .* (st.E0 .- x0)
-    H, Rinv = obs.H, inv(obs.R)
+"""
+    iterative_analysis(model, obs, y, E0, k, inflation, maxiter, tol) -> (E0a, 反復回数)
+
+`k` ステップ後の観測 `y` に合うように、出発時刻のアンサンブル `E0` を直す（IEnKF・IEnKS の解析）。
+"""
+function iterative_analysis(model, obs, y, E0, k, inflation, maxiter, tol)
+    m = size(E0, 2)
+    x0, X0 = mean_and_perturbations(E0, inflation)
+    Rinv = inv(obs.R)
     w = zeros(m)
     T = Matrix{Float64}(I, m, m)
     niter = 0
-    for it in 1:method.maxiter
+    for it in 1:maxiter
         niter = it
-        Ef = propagate_ensemble(model, x0 .+ X0 * (w .+ T), st.k)
-        Hy = H * Ef
+        Hy = observe_members(obs, propagate_ensemble(model, x0 .+ X0 * (w .+ T), k))
         ybar = vec(mean(Hy; dims=2))
         Y = (Hy .- ybar) / T                     # 観測空間の感度（摂動の変換 T を戻す）
         grad = (m - 1) .* w .- Y' * (Rinv * (y .- ybar))
@@ -76,9 +78,14 @@ function analysis!(st::IEnKFState, method::IEnKF, obs::LinearObs, y, rng)
         dw = Hess \ grad
         w .-= dw
         T = real.(sqrt(Symmetric((m - 1) .* Matrix(inv(Hess)))))
-        norm(dw) < method.tol && break
+        norm(dw) < tol && break
     end
-    st.E = propagate_ensemble(model, x0 .+ X0 * (w .+ T), st.k)
+    return x0 .+ X0 * (w .+ T), niter
+end
+
+function analysis!(st::IEnKFState, method::IEnKF, obs::AbstractObs, y, rng)
+    E0, niter = iterative_analysis(st.model, obs, y, st.E0, st.k, method.inflation, method.maxiter, method.tol)
+    st.E = propagate_ensemble(st.model, E0, st.k)
     st.E0 = copy(st.E)
     st.k = 0
     push!(st.niter, niter)

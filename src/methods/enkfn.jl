@@ -48,13 +48,12 @@ function enkfn_weights(Yb, d, Rinv, m)
     return wa, Wa
 end
 
-function analysis!(st::EnsembleState, method::EnKF_N, obs::LinearObs, y, rng)
+function analysis!(st::EnsembleState, method::EnKF_N, obs::AbstractObs, y, rng)
     nx, m = size(st.E)
     xm, X = mean_and_perturbations(st.E, 1.0)
-    H, R = obs.H, obs.R
-    Yb = H * X
-    d = y - H * xm
-    Rinv = inv(R)
+    yb, Yb = observed_ensemble(obs, xm, X)
+    d = y - yb
+    Rinv = inv(obs.R)
     if isinf(method.loc_radius)
         wa, Wa = enkfn_weights(Yb, d, Rinv, m)
         st.E = xm .+ X * (wa .+ Wa)
