@@ -28,17 +28,17 @@ Lorenz-63、Lorenz-96、2 スケール Lorenz-96 モデルを対象に、各種�
 | ノートブック | 内容 | |
 |---|---|---|
 | [00_quickstart](notebooks/00_quickstart.ipynb) | クイックスタート：L63 モデル、接線形・随伴と自動微分の一致、双子実験 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/00_quickstart.ipynb) |
-| [01_variational](notebooks/01_variational.ipynb) | 変分法：3D-Var（コスト関数と最適内挿、B の調整）、4D-Var（随伴による勾配、自動微分・差分との比較、同化窓とコスト関数の多峰性） | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/01_variational.ipynb) |
-| [02_kalman_filters](notebooks/02_kalman_filters.ipynb) | カルマンフィルタ系：EKF とインフレーション、EnKF（PO 法）、ETKF、LETKF と局所化（Lorenz-96 で効果を確認）、IEnKF（観測間隔と非線形性）、EnKF-N（インフレーションの自動調整）、ハイブリッド EnVar（β の効果） | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/02_kalman_filters.ipynb) |
+| [01_variational](notebooks/01_variational.ipynb) | 変分法：3D-Var（コスト関数と最適内挿、B の調整）、4D-Var（随伴による勾配、自動微分・差分との比較、同化窓とコスト関数の多峰性）、弱拘束 4D-Var（モデル誤差）、4DEnVar | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/01_variational.ipynb) |
+| [02_kalman_filters](notebooks/02_kalman_filters.ipynb) | カルマンフィルタ系：EKF とインフレーション、EnKF（PO 法）、ETKF、LETKF と局所化（Lorenz-96 で効果を確認）、IEnKF（観測間隔と非線形性）、EnKF-N（インフレーションの自動調整）、ハイブリッド EnVar（β の効果）、スムーザー（EnKS・IEnKS）、非線形な観測と RHF | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/02_kalman_filters.ipynb) |
 | [03_particle_filter](notebooks/03_particle_filter.ipynb) | 粒子フィルタ：重み付き粒子、重みの縮退と有効粒子数、リサンプリングと jitter、粒子数、局所粒子フィルタ（Lorenz-96） | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/03_particle_filter.ipynb) |
-| [04_reservoir_computing](notebooks/04_reservoir_computing.ipynb) | リザバーコンピューティング：リザバーの同期条件、リザバー観測器、RC による予測、学習データの長さ、ETKF への組み込み | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/04_reservoir_computing.ipynb) |
+| [04_reservoir_computing](notebooks/04_reservoir_computing.ipynb) | リザバーコンピューティング：リザバーの同期条件、リザバー観測器、RC による予測、学習データの長さ、ETKF への組み込み、ノイズのある観測からの学習、不完全な物理モデルとのハイブリッド予測 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/04_reservoir_computing.ipynb) |
 | [05_time_series](notebooks/05_time_series.ipynb) | 時系列解析：AR・VAR・アナログ法・NVAR による予測、学習データの長さ、ETKF への組み込み | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/05_time_series.ipynb) |
 | [06_machine_learning](notebooks/06_machine_learning.ipynb) | 機械学習：多層ニューラルネット（MLP）と LSTM による予測、ETKF への組み込み | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/06_machine_learning.ipynb) |
 | [07_comparison](notebooks/07_comparison.ipynb) | 手法の比較：同じ条件での比較、調整済み比較実験の図（同化手法と、データから学習する手法）、手法の特徴のまとめ | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/07_comparison.ipynb) |
 
 ## 解説ドキュメント
 
-各モデルと同化手法の元になる数式と参考文献は [docs/](docs/README.md) にまとめています（[モデルと双子実験](docs/01_models.md)、[変分法](docs/02_variational.md)、[カルマンフィルタ系](docs/03_kalman.md)、[粒子フィルタ](docs/04_particle_filter.md)、[新しい手法](docs/05_new_methods.md)、[データから学習する手法](docs/06_data_driven.md)、[参考文献](docs/references.md)）。
+各モデルと同化手法の元になる数式と参考文献は [docs/](docs/README.md) にまとめています（[モデルと双子実験](docs/01_models.md)、[変分法](docs/02_variational.md)、[カルマンフィルタ系](docs/03_kalman.md)、[粒子フィルタ](docs/04_particle_filter.md)、[新しい手法](docs/05_new_methods.md)、[データから学習する手法](docs/06_data_driven.md)、[条件を外した手法](docs/07_extended_methods.md)、[参考文献](docs/references.md)）。
 
 ## インストール
 
@@ -103,6 +103,16 @@ exp.xt_full   # 速い変数 Y も含む真値
 | ハイブリッド EnVar | `HybridEnVar(B; β=0.5, m=10, inflation=1.0, loc_radius=Inf)` | `β`：アンサンブル共分散の重み（Hamill & Snyder 2000; Lorenc 2003） |
 | 局所粒子フィルタ | `LocalParticleFilter(; n=100, loc_radius=Inf, jitter=0.1)` | 重みを格子点ごとに局所化（Penny & Miyoshi 2016; Farchi & Bocquet 2018） |
 | リザバー観測器（RC-obs） | `ReservoirObserver(; n=300, spectral_radius=0.9, input_scale=0.3, ridge=1e-7, loc_radius=Inf)` | 観測の履歴から状態を直接推定する（Lu et al. 2017）。実行時に予報モデルを使わない |
+| EnKS（アンサンブルスムーザー） | `EnKS(; m=10, inflation=1.0, lag=5, loc_radius=Inf)` | 後の観測で過去の推定も直す（Evensen & van Leeuwen 2000）。`lag`：さかのぼる観測の数 |
+| IEnKS（反復型アンサンブルスムーザー） | `IEnKS(; m=10, inflation=1.0, lag=5)` | IEnKF の窓を観測 `lag` 回分に延ばす（Bocquet & Sakov 2014） |
+| EAKF | `EAKF(; m=10, inflation=1.0, loc_radius=Inf)` | 観測を 1 つずつ同化する EnKF（Anderson 2001） |
+| ランクヒストグラムフィルタ（RHF） | `RHF(; m=10, inflation=1.0, loc_radius=Inf)` | 観測に相当する量に正規分布を仮定しない（Anderson 2010） |
+| 弱拘束 4D-Var | `WeakFourDVar(B, Q; window=4)` | モデル誤差（共分散 `Q`）も推定する（Trémolet 2006） |
+| 4DEnVar | `FourDEnVar(; m=10, inflation=1.0, window=4, loc_radius=Inf)` | 随伴モデルを使わない 4 次元同化（Liu et al. 2008） |
+
+EnKS と IEnKS の結果は、`xa` が後の観測も使った推定、`info[:filter]` がその時刻までの観測だけを使った推定です。
+
+観測は、線形の `LinearObs` のほかに、成分ごとの非線形関数を通した `NonlinearObs(f, nx; idx, σo)` も使えます（例：`NonlinearObs(abs, 40; σo=1.0)`）。
 
 ```julia
 Bc  = climatology_cov(m)                       # 気候学的共分散
@@ -143,6 +153,17 @@ res = assimilate(ForecasterETKF(f; m=10, inflation=1.05), exp)
 f96 = train_forecaster(LSTM(), Lorenz96(); ntrain=3000, stencil=2)
 ```
 
+観測にノイズがあるときの学習と、不完全な物理モデルとの組み合わせ：
+
+```julia
+# 同化と学習を交互に繰り返す（Y はノイズのある観測、σo はその標準偏差）
+f = train_forecaster_iterative(ESN(n=200, ridge=1e-6), Y, dt; σo=0.45, inflation=1.2)
+# ランダム特徴写像の重みを EnKF で逐次学習する（RAFDA）
+f = train_forecaster_rafda(RandomFeatures(ridge=1e-6), Y, dt; σo=0.45, γ=0.1, inflation=1.02)
+# 物理モデルの予報を入力に加えるハイブリッド予測
+f = train_forecaster(ESN(), X, dt; physics=Lorenz63(ρ=29.4))
+```
+
 ニューラルネットは Flux.jl などを使わずに書いてあるので、Colab でも追加のインストールは要りません。
 
 ## 比較実験
@@ -151,6 +172,7 @@ f96 = train_forecaster(LSTM(), Lorenz96(); ntrain=3000, stencil=2)
 julia --project=scripts -e 'using Pkg; Pkg.instantiate()'
 julia --project=scripts -t auto scripts/experiments.jl   # 約 40 分（4 スレッド、Lorenz-96 を含む）。results/*.csv を出力
 julia --project=scripts -t auto scripts/forecast_experiments.jl   # 約 30 分（4 スレッド）。予測手法の比較（図 7, 8）
+julia --project=scripts -t auto scripts/extended_experiments.jl  # 条件を外した比較（図 9〜12）
 julia --project=scripts scripts/figures.jl               # figures/*.png を出力（FIG_FORMAT=pdf で PDF）
 ```
 
@@ -170,7 +192,7 @@ Lorenz-96 の比較（図 6）は、40 変数をすべて毎ステップ観測�
 ![基準設定](figures/fig2_base_rmse.png)
 
 **図 2**：基準設定での調整済み RMSE。点は各シード（n = 5）、横線はその平均、白丸はアンサンブルスプレッド
-（EKF は √(tr P / 3)）。
+（EKF は √(tr P / 3)）。EnKS と IEnKS は後の観測（ラグ 8 回分まで）も使った推定で、4D-Var 系と 4DEnVar も窓の中の後の観測を使っています。
 
 ![感度](figures/fig3_sensitivity.png)
 
@@ -188,7 +210,7 @@ Lorenz-96 の比較（図 6）は、40 変数をすべて毎ステップ観測�
 ![Lorenz-96](figures/fig6_l96.png)
 
 **図 6**：Lorenz-96（40 変数）での調整済み RMSE（対数軸）。点は各シード（n = 5）、横線はその平均、破線は観測誤差。
-アンサンブルは 10 メンバーで、局所化を使える手法（LETKF、EnKF-N、ハイブリッド EnVar、LPF）は局所化半径も走査しています。
+アンサンブルは 10 メンバーで、局所化を使える手法（LETKF、EnKF-N、ハイブリッド EnVar、LPF、EnKS、EAKF、RHF、4DEnVar）は局所化半径も走査しています。
 
 ![予測手法](figures/fig7_forecast.png)
 
@@ -206,18 +228,55 @@ Lorenz-96 の比較（図 6）は、40 変数をすべて毎ステップ観測�
 **主な結果**
 
 - 流れに依存する誤差共分散を使う手法は、ほぼすべての条件で 3D-Var より精度が高い（観測間隔 24 では EKF と 3D-Var がほぼ同じ）（図 2, 3）。
-- 基準設定では新しく加えた IEnKF（反復型 EnKF）が最も精度が高く（RMSE 0.22）、4D-Var（窓 0.32、0.25）、ETKF と LPF（0.26）、EnKF-N（0.27）が続く（図 2）。
+- 基準設定では、スムーザーを除くと IEnKF（反復型 EnKF）が最も精度が高く（RMSE 0.22）、4D-Var（窓 0.32、0.25）、ETKF と LPF（0.26）、EnKF-N（0.27）が続く（図 2）。
 - IEnKF は観測間隔を広げても誤差の増え方が小さく、観測間隔 24 では全手法で最良（0.42）。観測誤差が大きい（σₒ = 4）ときや x だけを観測するときは、非ガウス性に強い PF が最良で、4D-Var が続く（図 3）。
 - EnKF-N はインフレーションを調整しなくても、調整済み ETKF に近い精度（0.27 対 0.26）になる。ただし 3 メンバーでは発散した（図 4）。
 - ハイブリッド EnVar は、L63 では気候学的共分散を混ぜる効果が小さく、ETKF より劣る（0.37）。最良の β は走査範囲の上端 0.75 で、β = 1 は ETKF に一致する。
 - Lorenz-63 には空間構造がないため、LETKF と LPF は局所化半径 ∞ が常に最良だった（LETKF は ETKF と、LPF は毎回リサンプリングする PF と同じ）。
 - PF は 300 粒子以上で EnKF を上回るが、計算時間は ETKF の約 8 倍（100 粒子時点）。IEnKF は ETKF の約 1.8 倍。EnKF-PO は少数メンバーで劣化し、ETKF は 3 メンバーでも安定（図 4, 5）。
 - 4D-Var は窓を長くすると精度が上がるが、窓が長く B が小さすぎるとコスト関数の多峰性により局所解に落ちるシードが現れる（Pires, Vautard & Talagrand, 1996, Tellus A で知られた問題）。
-- Lorenz-96（40 変数、10 メンバー）では、局所化しない EnKF 系（EnKF-PO、ETKF、IEnKF）は観測誤差を超える誤差になり、PF も 100 粒子では足りない。局所化した LETKF と EnKF-N（0.21〜0.22）、EKF（0.21）が最良で、ハイブリッド EnVar（0.29）、LPF（0.35）がそれに続く。LPF は PF の誤差を約 3.5 分の 1 にした（図 6）。
+- Lorenz-96（40 変数、10 メンバー）では、局所化しない EnKF 系（EnKF-PO、ETKF、IEnKF）は観測誤差を超える誤差になり、PF も 100 粒子では足りない。局所化した LETKF と EnKF-N（0.21〜0.22）、EKF（0.21）が最良で、ハイブリッド EnVar（0.29）、LPF（0.35）がそれに続く。LPF は PF の誤差を約 3.5 分の 1 にした（図 6）。局所化した EnKS（ラグ 8）は後の観測も使って 0.14 まで下がるが、局所化しない IEnKS は 10 メンバーでは発散する。
 - リザバー観測器（RC-obs）は、実行時に予報モデルを使わないのに、Lorenz-63 のすべての条件で 3D-Var より精度が高い（基準設定で 0.57 対 0.72）。ただしアンサンブル手法や 4D-Var には及ばない（図 2, 3）。Lorenz-96 では 0.51 で、3D-Var（0.41）より悪い（図 6）。
 - 予測では、Lorenz-63 は RC（9.6 リヤプノフ時間）と NVAR（7.3）、Lorenz-96 は LSTM（3.0）と RC（2.7）が長く予測できた。線形の AR・VAR はどちらでも 0.5 未満だった（図 7、学習 10000 ステップ）。ただし、RC は Lorenz-96 で、アナログ法は Lorenz-63 で、有効予測時間を過ぎたあとに予測値が発散することがある。
 - NVAR は 2 次の多項式で書ける Lorenz-63 に特に有利な手法である。MLP と LSTM は小さなネットワークを短時間学習しただけなので、深層学習の上限を示すものではない。
 - 学習した予測モデルを ETKF に組み込むと、Lorenz-63 では RC と NVAR が 1000 ステップの学習だけで正しい予報モデルと同じ精度（0.26）になった。Lorenz-96 では LSTM（0.26）と RC（0.29）が正しいモデル（0.23）に近い。AR・VAR を使うと観測誤差と同程度か、それより悪い（図 8）。
+
+### 条件を外した比較
+
+ここまでの比較は、主に「観測は線形」「予報モデルは正しい」「学習データに誤差がない」という条件でした。
+`scripts/extended_experiments.jl`（約 1 時間半、4 スレッド）で、条件を 1 つずつ外して比べた結果です。パラメータの選び方とシードの数は上と同じです
+（図 12 の学習の設定だけは、別の予備実験で手で選びました）。
+
+![スムーザー](figures/fig9_smoother.png)
+
+**図 9**：スムーザーのラグ、または同化窓の長さと RMSE（対数軸、誤差棒は 5 シードの標準偏差）。実線は後の観測も使った推定、破線はその時刻までの観測だけを使った推定。
+4D-Var は窓 16、Lorenz-96 の IEnKS はラグ 16 までを計算しています。
+
+![非線形な観測](figures/fig10_nonlinear_obs.png)
+
+**図 10**：(a) 観測間隔（Lorenz-63、EnKF 系は 40 メンバー、PF は 300 粒子）、(b) 観測演算子（Lorenz-96、全変数を毎ステップ観測、20 メンバー、LPF は 100 粒子）。
+(b) の観測誤差は 1（exp だけ 0.5）です。
+
+![モデル誤差](figures/fig11_model_error.png)
+
+**図 11**：2 スケール Lorenz-96（K = 8）を真値、1 スケールの Lorenz-96 を予報モデルとしたときの RMSE（対数軸、アンサンブルは 20 メンバー）。
+
+![ノイズのある学習データとハイブリッド予測](figures/fig12_learning.png)
+
+**図 12**：(a) ノイズのある観測から学習した予測の有効予測時間（Lorenz-63、dt = 0.02、4000 ステップで学習）。RF はランダム特徴写像、+DA は同化と学習の反復、点線は誤差のないデータで学習した場合。
+(b)(c) 不完全な物理モデルと RC のハイブリッド予測。(c) は遅い変数だけを学習し、時間は 1 スケールモデルのリヤプノフ時間に換算しています。
+
+**主な結果**
+
+- スムーザーは、ラグを長くするほど過去の推定がよくなる。ラグ 16 で、Lorenz-63 では EnKS が 0.13、IEnKS が 0.10（ETKF は 0.26）。IEnKS は後の観測を使わない現在の推定でも ETKF より高精度（最良で 0.19）（図 9）。
+- 4DEnVar は随伴モデルなしで、短い窓では 4D-Var より高精度だが、局所化しない場合、Lorenz-63 では窓 8、Lorenz-96 では窓 4 から破綻する（図 9）。局所化すると、Lorenz-96 の窓 4・10 メンバーでも 0.21 になる（図 6）。
+- RHF は、観測間隔を延ばした Lorenz-63 で EnKF 系より高精度（間隔 25 で 0.73、ETKF は 1.00）。ただし PF（0.51）には及ばない。全変数を毎ステップ観測する Lorenz-96 では、非線形な観測でも LETKF・EAKF より誤差が 1〜2 割大きく、利点は見られなかった（図 10）。
+- 予報モデルに誤差があると、強拘束 4D-Var は窓を 2 から 8 に延ばすと 0.48 から 0.71 に悪化する。弱拘束 4D-Var は 0.45 から 0.39 によくなる。IEnKS と 4DEnVar は長い窓でモデル誤差の影響を強く受ける（図 11）。
+- モデル誤差がない基準設定では、弱拘束 4D-Var は強拘束と同じ精度で、利点はない（図 2, 6）。
+- 観測誤差 0.45 のデータでそのまま学習すると、RC の有効予測時間は 4.4 から 2.4 リヤプノフ時間に縮む。同化と学習の反復で 3.3 まで回復する。RAFDA は、同じランダム特徴写像をそのまま学習するより長く予測できるが、反復学習には及ばない（図 12a）。
+- ハイブリッド予測は、Lorenz-63 で 10.3 リヤプノフ時間（RC だけで 7.8、物理モデルだけで 0.9）、2 スケール Lorenz-96 で 6.1（同 4.9、1.3）（学習 10000 ステップ、図 12b, c）。同化に組み込むと、2 スケール Lorenz-96 の RMSE は物理モデルを使う ETKF の 0.63 から 0.31 に下がる（`results/hybrid_da.csv`）。
+
+どの実験も、全変数を観測し、観測誤差の大きさが正しく分かっている理想的な条件です。図 10b の LETKF・EAKF・EnKF-N と、図 11 の 4DEnVar の長い窓では、最良のパラメータが走査範囲の端にありました。
 
 ## 可視化と比較
 
@@ -276,7 +335,7 @@ src/
   methods/             同化手法
   forecast/            データから学習する予測手法（時系列解析、RC、ニューラルネット）と ETKF への組み込み
 ext/                   拡張モジュール：SciMLSensitivity + Zygote による 4D-Var 勾配（L63 のみ）、Plots による作図関数
-scripts/               比較実験（experiments.jl）と作図（figures.jl）。Plots.jl を使う別環境
+scripts/               比較実験（experiments.jl、forecast_experiments.jl、extended_experiments.jl）と作図（figures.jl）。Plots.jl を使う別環境
 scripts/viz/           比較ビューアのデータを作るスクリプト
 results/               実験結果の CSV
 figures/               図
