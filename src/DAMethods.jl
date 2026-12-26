@@ -1,7 +1,7 @@
 """
     DAMethods
 
-Lorenz-63 / Lorenz-96 モデルを対象に、各種データ同化手法（3D-Var, 4D-Var, EKF, EnKF, 粒子フィルタと、IEnKF, EnKF-N, ハイブリッド EnVar, 局所粒子フィルタ, EnKS, IEnKS, EAKF, RHF, 弱拘束 4D-Var, 4DEnVar、リザバーコンピューティング）を
+Lorenz-63 / Lorenz-96 モデルを対象に、各種データ同化手法（3D-Var, 4D-Var, EKF, EnKF, 粒子フィルタと、IEnKF, EnKF-N, ハイブリッド EnVar, 局所粒子フィルタ, 解き直しを加えた LETKF, EnKS, IEnKS, EAKF, RHF, 弱拘束 4D-Var, 4DEnVar、リザバーコンピューティング）を
 実装・比較するためのパッケージ。
 """
 module DAMethods
@@ -36,6 +36,7 @@ include("methods/enkfn.jl")
 include("methods/hybrid.jl")
 include("methods/lpf.jl")
 include("methods/smoother.jl")
+include("methods/letkf_resolve.jl")
 include("methods/serial.jl")
 include("methods/wvar4d.jl")
 include("methods/envar4d.jl")
@@ -66,7 +67,7 @@ export rmse, mean_rmse, ensemble_spread
 # 同化手法
 export climatology_cov, ThreeDVar, FourDVar, EKF, EnKF_PO, ETKF, LETKF, ParticleFilter
 export IEnKF, EnKF_N, HybridEnVar, LocalParticleFilter
-export EnKS, IEnKS, EAKF, RHF, WeakFourDVar, FourDEnVar
+export ResolveLETKF, EnKS, IEnKS, EAKF, RHF, WeakFourDVar, FourDEnVar
 export ReservoirObserver, TrainedReservoir, train_reservoir, conditional_lyapunov
 # データから学習する予測手法
 export ForecastMethod, Forecaster, train_forecaster, forecast_skill, ForecasterETKF

@@ -50,6 +50,22 @@
         @test_throws ArgumentError IEnKS(lag=0)
     end
 
+    @testset "解き直しを加えた LETKF" begin
+        # 局所化しなければ、反復を 1 回で止めた IEnKF と一致する
+        @test assimilate(ResolveLETKF(m=10), es).xa ≈ assimilate(IEnKF(m=10, maxiter=1), es).xa rtol = 1e-8
+        # 観測間隔が長いと、解き直しで ETKF より精度がよくなる
+        e16 = make_twin(m; nsteps=6000, obs_interval=16, obs, rng=Xoshiro(0))
+        @test mean_rmse(assimilate(ResolveLETKF(m=10, inflation=1.05), e16), e16; skip) <
+              0.8mean_rmse(assimilate(ETKF(m=10, inflation=1.1), e16), e16; skip)
+        # 局所化（Lorenz-96）
+        e96 = make_twin(Lorenz96(); nsteps=1200, obs_interval=4, obs=LinearObs(40; σo=1.0), rng=Xoshiro(1))
+        l96(meth) = mean_rmse(assimilate(meth, e96), e96; skip=200)
+        @test l96(ResolveLETKF(m=10, inflation=1.2, loc_radius=8.0)) < 0.95l96(LETKF(m=10, inflation=1.2, loc_radius=6.0))
+        # 観測がない領域があっても、部分観測でも計算できる
+        ep = make_twin(Lorenz96(); nsteps=40, obs_interval=4, obs=LinearObs(40; idx=1:10, σo=1.0), rng=Xoshiro(1))
+        @test all(isfinite, assimilate(ResolveLETKF(m=10, loc_radius=2.0), ep).xa)
+    end
+
     @testset "EAKF と RHF" begin
         for meth in (EAKF(m=10, inflation=1.05), RHF(m=20, inflation=1.05))
             r = assimilate(meth, e)
@@ -90,7 +106,7 @@
         en = make_twin(m; nsteps=200, obs_interval=8, obs=NonlinearObs(identity, 3; σo), rng=Xoshiro(3))
         @test el.yo ≈ en.yo
         for meth in (EKF(inflation=1.01), EnKF_PO(), ETKF(), LETKF(loc_radius=1.0), EnKF_N(), IEnKF(), ParticleFilter(),
-                     LocalParticleFilter(), EnKS(), IEnKS(), EAKF(), RHF(), FourDEnVar(), FourDVar(0.01Bc), WeakFourDVar(0.01Bc, 1e-4Bc))
+                     LocalParticleFilter(), EnKS(), IEnKS(), ResolveLETKF(), EAKF(), RHF(), FourDEnVar(), FourDVar(0.01Bc), WeakFourDVar(0.01Bc, 1e-4Bc))
             @test assimilate(meth, el).xa ≈ assimilate(meth, en).xa rtol = 1e-5
         end
         # 4D-Var の随伴による勾配（非線形な観測）

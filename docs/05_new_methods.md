@@ -62,6 +62,35 @@ EnKF-N と組み合わせた IEnKF-N（[Bocquet & Sakov 2012](https://doi.org/10
 
 コードとの対応：`IEnKF(; m=10, inflation=1.0, maxiter=10, tol=1e-4)`（[src/methods/ienkf.jl](../src/methods/ienkf.jl)）。
 
+### 解き直しを 1 回だけ行う LETKF
+
+IEnKF は精度がよい一方で、局所化をしないので Lorenz-96 では多くのメンバーが必要になり、反復の回数だけモデルの計算も増えます。
+`ResolveLETKF`（比較実験での名前は LETKF+1）は、IEnKF の反復を 1 回で止め、LETKF の局所化を組み合わせたものです。
+
+1. $t_0$ の解析アンサンブル $\mathbf{E}_0 = \bar{\mathbf{x}}_0\mathbf{1}^\top + \mathbf{X}_0$ を積分し、$\mathbf{E}_1 = M(\mathbf{E}_0)$ とする（普通の予報）。
+2. 格子点 $i$ ごとに、LETKF（[3 章](03_kalman.md)）と同じ重みを求める。
+   $\tilde{\mathbf{R}}_i^{-1}$ は、格子点 $i$ からの距離に応じて Gaspari–Cohn 関数で重み付けした $\mathbf{R}^{-1}$ です。
+   $$
+   \tilde{\mathbf{P}}_i = \left[(m-1)\mathbf{I} + \mathbf{Y}^\top\tilde{\mathbf{R}}_i^{-1}\mathbf{Y}\right]^{-1},\qquad
+   \mathbf{T}_i = \tilde{\mathbf{P}}_i\mathbf{Y}^\top\tilde{\mathbf{R}}_i^{-1}(\mathbf{y}-\bar{\mathbf{y}}_1)\,\mathbf{1}^\top + \left[(m-1)\tilde{\mathbf{P}}_i\right]^{1/2}
+   $$
+3. この重みを $t_1$ ではなく **$t_0$ のアンサンブルに**掛けて、出発点を直す：$[\mathbf{E}_0']_i = [\bar{\mathbf{x}}_0]_i\mathbf{1}^\top + [\mathbf{X}_0]_i\mathbf{T}_i$（$[\cdot]_i$ は $i$ 行目）。
+4. $\mathbf{E}_0'$ を $t_1$ まで積分し直し、$M(\mathbf{E}_0')$ を $t_1$ の解析アンサンブルとする。摂動を $\sqrt{\rho}$ 倍して次のサイクルに進む。
+
+LETKF は $t_1$ の状態を線形の式で直接動かしますが、この手法は出発点を直して非線形モデルに運ばせます。
+線形モデルで局所化しなければ、どちらも同じ解析になります。観測はサイクルごとに 1 回しか使いません。
+モデルの計算量は同じメンバー数の LETKF の 2 倍です。局所化しない場合は、インフレーションを除いて `IEnKF(maxiter=1)` と一致します。
+
+同じ考え方の手法に、次のものがあります。
+
+- SIEnKS（[Grudzien & Bocquet 2022](https://doi.org/10.5194/gmd-15-7641-2022)）：過去の状態を直してから予報し直す操作を、1 サイクルに 1 回のアンサンブル予報で行うスムーザーです。複数の観測をまたぐ窓も扱います。局所化は扱っていません。
+- LETKF の準アウターループと running in place（[Yang et al. 2012](https://doi.org/10.1175/MWR-D-11-00313.1)）：LETKF の重みで窓の始まりの状態を直して予報し直す方法を、Lorenz-63 で調べています。
+
+**注意**：手順 3 では、$t_1$ の格子点 $i$ で求めた重みを、$t_0$ の同じ格子点に使います。実際には情報は流れに乗って移動するので、
+観測間隔が長いほど局所化の範囲がずれます。[Bocquet (2016)](https://doi.org/10.1002/qj.2711) は、局所化の範囲を流れに合わせて動かす方法を提案しています（この実装には入れていません）。
+
+コードとの対応：`ResolveLETKF(; m=10, inflation=1.0, loc_radius=Inf)`（[src/methods/letkf_resolve.jl](../src/methods/letkf_resolve.jl)）。
+
 ## 5.2 有限サイズ EnKF（EnKF-N）
 
 ### 考え方

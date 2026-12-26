@@ -100,6 +100,7 @@ exp.xt_full   # 速い変数 Y も含む真値
 | LETKF | `LETKF(; m=10, inflation=1.0, loc_radius=Inf)` | `loc_radius`：局所化半径（成分番号の差で測る） |
 | 粒子フィルタ（SIR） | `ParticleFilter(; n=100, resample_threshold=0.5, jitter=0.1)` | `n`：粒子数 |
 | IEnKF（反復型 EnKF） | `IEnKF(; m=10, inflation=1.0, maxiter=10, tol=1e-4)` | 前回の解析時刻から反復的に解き直す（Sakov et al. 2012） |
+| LETKF＋解き直し 1 回 | `ResolveLETKF(; m=10, inflation=1.0, loc_radius=Inf)` | 観測で前回の解析時刻のアンサンブルを直し、予報し直す。IEnKF の反復を 1 回で止めて局所化したもの（Bocquet & Sakov 2012; Grudzien & Bocquet 2022 と同じ考え方）。モデルの計算量は LETKF の 2 倍 |
 | EnKF-N（有限サイズ EnKF） | `EnKF_N(; m=10, loc_radius=Inf)` | インフレーション不要（Bocquet 2011）。`loc_radius` で局所化 |
 | ハイブリッド EnVar | `HybridEnVar(B; β=0.5, m=10, inflation=1.0, loc_radius=Inf)` | `β`：アンサンブル共分散の重み（Hamill & Snyder 2000; Lorenc 2003） |
 | 局所粒子フィルタ | `LocalParticleFilter(; n=100, loc_radius=Inf, jitter=0.1)` | 重みを格子点ごとに局所化（Penny & Miyoshi 2016; Farchi & Bocquet 2018） |
@@ -209,7 +210,7 @@ res = assimilate(ProjectedDA(ThreeDVar(0.02climatology_cov(m)), lib), exp)
 julia --project=scripts -e 'using Pkg; Pkg.instantiate()'
 julia --project=scripts -t auto scripts/experiments.jl   # 約 40 分（4 スレッド、Lorenz-96 を含む）。results/*.csv を出力
 julia --project=scripts -t auto scripts/forecast_experiments.jl   # 約 30 分（4 スレッド）。予測手法の比較（図 7, 8）
-julia --project=scripts -t auto scripts/extended_experiments.jl  # 条件を外した比較（図 9〜12）
+julia --project=scripts -t auto scripts/extended_experiments.jl  # 条件を外した比較（図 9〜13）
 julia --project=scripts scripts/figures.jl               # figures/*.png を出力（FIG_FORMAT=pdf で PDF）
 julia --project=scripts -t auto scripts/attractor_experiments.jl   # 約 25 分（4 スレッド）。アトラクタの制約を使う手法の比較
 julia --project=scripts scripts/attractor_figures.jl     # figures/fig_attractor_*.png を出力
@@ -285,7 +286,7 @@ Lorenz-96 の比較（図 6）は、40 変数をすべて毎ステップ観測�
 ### 条件を外した比較
 
 ここまでの比較は、主に「観測は線形」「予報モデルは正しい」「学習データに誤差がない」という条件でした。
-`scripts/extended_experiments.jl`（約 1 時間半、4 スレッド）で、条件を 1 つずつ外して比べた結果です。パラメータの選び方とシードの数は上と同じです
+`scripts/extended_experiments.jl`（約 2 時間、4 スレッド）で、条件を 1 つずつ外して比べた結果です。パラメータの選び方とシードの数は上と同じです
 （図 12 の学習の設定だけは、別の予備実験で手で選びました）。
 
 ![スムーザー](figures/fig9_smoother.png)
@@ -318,6 +319,21 @@ Lorenz-96 の比較（図 6）は、40 変数をすべて毎ステップ観測�
 - ハイブリッド予測は、Lorenz-63 で 10.3 リヤプノフ時間（RC だけで 7.8、物理モデルだけで 0.9）、2 スケール Lorenz-96 で 6.1（同 4.9、1.3）（学習 10000 ステップ、図 12b, c）。同化に組み込むと、2 スケール Lorenz-96 の RMSE は物理モデルを使う ETKF の 0.63 から 0.31 に下がる（`results/hybrid_da.csv`）。
 
 どの実験も、全変数を観測し、観測誤差の大きさが正しく分かっている理想的な条件です。図 10b の LETKF・EAKF・EnKF-N と、図 11 の 4DEnVar の長い窓では、最良のパラメータが走査範囲の端にありました。
+
+### LETKF に解き直しを 1 回加える
+
+観測で前回の解析時刻のアンサンブルを直し、そこから予報し直す `ResolveLETKF`（図では LETKF+1、[解説](docs/05_new_methods.md#解き直しを-1-回だけ行う-letkf)）を、観測間隔を変えて比べました。
+モデルの計算量が 2 倍になるので、メンバー数を 2 倍（20）にした LETKF とも比べています。
+
+![解き直しを加えた LETKF](figures/fig13_resolve.png)
+
+**図 13**：観測間隔と調整済み RMSE（全変数を観測、観測 1000 回分以上、誤差棒は 5 シードの標準偏差）。Lorenz-63 では局所化していないので、LETKF は ETKF と同じです。
+
+- Lorenz-96 では、観測間隔 4 で RMSE が 0.470 から 0.397 に、間隔 6 で 0.652 から 0.575 に下がる。計算量が同じ 20 メンバーの LETKF（0.437、0.613）よりもよい。
+- 観測間隔が短いと利点はない。間隔 2 では 20 メンバーの LETKF と同程度（0.275 と 0.272）で、毎ステップ観測するときはメンバー数を増やす方がよい（0.196 と 0.183）。
+- Lorenz-63 では、間隔 16 まで、収束するまで反復する IEnKF と同じ精度になる（間隔 16 で 0.320 と 0.316、LETKF は 0.511）。間隔 24 では 1 回では足りず、シードによって大きく崩れる（0.88 ± 0.34、IEnKF は 0.41）。
+
+最良のパラメータが走査範囲の端にあったのは、Lorenz-96 の間隔 6 の LETKF と LETKF+1（インフレーション 1.5）、間隔 1 と 2 の 20 メンバーの LETKF（局所化半径 12）、Lorenz-63 の一部（インフレーション 1.0）です。
 
 ### 低周波と高周波に分けた学習
 

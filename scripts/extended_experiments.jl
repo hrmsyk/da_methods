@@ -7,6 +7,7 @@
 #   nonlinear  : 観測演算子の非線形性（Lorenz-96、20 メンバー）と、観測間隔（Lorenz-63、40 メンバー）
 #   modelerror : 2 スケール Lorenz-96 を真値、1 スケールを予報モデルにしたときの同化窓の長さ
 #   noisy      : ノイズのある観測からの学習（Lorenz-63）
+#   resolve    : 解き直しを 1 回加えた LETKF と観測間隔（10 メンバー。計算量が同じ 20 メンバーの LETKF とも比べる）
 #   hybrid     : 不完全な物理モデルとデータを併用する予測と、それを使った同化
 #
 # 各手法のパラメータは格子を走査し、シード平均 RMSE が最小のものを選ぶ（common.jl と同じ手順）。
@@ -103,6 +104,35 @@ function nonlinear_jobs()
     return jobs
 end
 nonlinear() = save_table("nonlinear", HEADER_F, run_all(nonlinear_jobs()))
+
+"""解き直しを加えた LETKF：観測間隔を変え、メンバー数を 2 倍にした LETKF（モデルの計算量が同じ）とも比べる。"""
+function twin96_interval(seed, k)
+    rng = Xoshiro(seed)
+    return make_twin(MODEL96; nsteps=RESOLVE_NOBS * k, obs_interval=k, obs=LinearObs(40; σo=1.0), x_init=8.0 .+ randn(rng, 40), σb0=1.0, rng)
+end
+const RESOLVE_NOBS = 1000                               # 観測の回数（間隔によらず同じにする）
+function resolve_jobs()
+    jobs = Any[]
+    for k in (1, 2, 4, 6), seed in SEEDS
+        mk(s) = twin96_interval(s, k)
+        for ρ in (1.02, 1.05, 1.1, 1.2, 1.35, 1.5), r in (3.0, 5.0, 7.0, 9.0, 12.0)
+            push!(jobs, ("resolve", "l96", k, "LETKF", "infl=$ρ,r=$r", seed, LETKF(; m=10, inflation=ρ, loc_radius=r), mk),
+                  ("resolve", "l96", k, "LETKF (2m)", "infl=$ρ,r=$r", seed, LETKF(; m=20, inflation=ρ, loc_radius=r), mk),
+                  ("resolve", "l96", k, "LETKF+1", "infl=$ρ,r=$r", seed, ResolveLETKF(; m=10, inflation=ρ, loc_radius=r), mk))
+        end
+    end
+    for k in (4, 8, 16, 24), seed in SEEDS               # Lorenz-63 は空間構造がないので局所化しない
+        mk(s) = twin(s; obs_interval=k, nsteps=max(NSTEPS, RESOLVE_NOBS * k))
+        for ρ in (1.0, 1.02, 1.05, 1.1, 1.2, 1.35, 1.5)
+            push!(jobs, ("resolve", "l63", k, "LETKF", "infl=$ρ", seed, ETKF(; m=10, inflation=ρ), mk),
+                  ("resolve", "l63", k, "LETKF (2m)", "infl=$ρ", seed, ETKF(; m=20, inflation=ρ), mk),
+                  ("resolve", "l63", k, "LETKF+1", "infl=$ρ", seed, ResolveLETKF(; m=10, inflation=ρ), mk),
+                  ("resolve", "l63", k, "IEnKF", "infl=$ρ", seed, IEnKF(; m=10, inflation=ρ), mk))
+        end
+    end
+    return jobs
+end
+resolve() = save_table("resolve", HEADER_F, run_all(resolve_jobs()))
 
 const TRUTH2 = Lorenz96TwoScale()                       # 真値：2 スケール（K=8, J=32, F=20）
 const MODEL8 = Lorenz96(n=8, F=20.0, dt=0.05)           # 予報モデル：速い変数を無視した 1 スケール
@@ -242,9 +272,9 @@ function hybrid()
     save_table("hybrid_da", ["method", "case", "ntrain", "inflation", "seed", "rmse"], sort(da; by=r -> string.(r[1:5])))
 end
 
-const EXPERIMENTS = Dict("smoother" => smoother, "nonlinear" => nonlinear, "modelerror" => modelerror, "noisy" => noisy, "hybrid" => hybrid)
+const EXPERIMENTS = Dict("resolve" => resolve, "smoother" => smoother, "nonlinear" => nonlinear, "modelerror" => modelerror, "noisy" => noisy, "hybrid" => hybrid)
 if abspath(PROGRAM_FILE) == @__FILE__
-for name in (isempty(ARGS) ? ["smoother", "nonlinear", "modelerror", "noisy", "hybrid"] : ARGS)
+for name in (isempty(ARGS) ? ["smoother", "nonlinear", "modelerror", "noisy", "hybrid", "resolve"] : ARGS)
     t = @elapsed EXPERIMENTS[name]()
     @info @sprintf("%s done in %.0f s", name, t)
 end
