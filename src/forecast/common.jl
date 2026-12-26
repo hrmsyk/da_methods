@@ -36,8 +36,9 @@ abstract type ForecastMethod end
 - `stencil`    : 入力の範囲（`nothing` なら状態全体）
 - `μ`, `σ`, `σd` : 標準化に使う平均・標準偏差と、1 ステップの変化量の標準偏差
 - `train_time` : 学習時間 [s]
+- `physics`    : ハイブリッド予測で併用する（不完全な）物理モデル。使わなければ `nothing`
 """
-struct Forecaster{C}
+struct Forecaster{C,P}
     name::String
     core::C
     nx::Int
@@ -47,6 +48,24 @@ struct Forecaster{C}
     σ::Vector{Float64}
     σd::Vector{Float64}
     train_time::Float64
+    physics::P
+end
+
+"""名前と学習時間だけを変えた予測モデル。"""
+renamed(f::Forecaster, name, t) =
+    Forecaster(name, f.core, f.nx, f.dt, f.stencil, f.μ, f.σ, f.σd, t, f.physics)
+
+"""
+物理モデルによる 1 ステップの変化量を標準化して、入力の最後の行に加える。
+`stencil` を使うときは、予測する成分自身の変化量だけを加える。
+"""
+append_physics(U, ::Nothing, X, stencil, σd) = U
+function append_physics(U, physics::AbstractModel, X, stencil, σd)
+    K = similar(X)
+    for j in axes(X, 2)
+        K[:, j] = (step_rk4(physics, view(X, :, j)) .- view(X, :, j)) ./ σd
+    end
+    return vcat(U, stencil === nothing ? K : reshape(K, 1, :))
 end
 
 memory_dim(core) = 0
@@ -77,7 +96,7 @@ augmented_dim(f::Forecaster) = f.nx + memory_dim(f.core) * ncolumns(f)
 function forecaster_step(f::Forecaster, S::AbstractMatrix)
     X = S[1:f.nx, :]
     m = size(S, 2)
-    U = forecaster_inputs(X, f.stencil, f.μ, f.σ)
+    U = append_physics(forecaster_inputs(X, f.stencil, f.μ, f.σ), f.physics, X, f.stencil, f.σd)
     M = reshape(S[f.nx+1:end, :], memory_dim(f.core), ncolumns(f) * m)
     D, M2 = core_step(f.core, U, M)
     return vcat(X .+ f.σd .* reshape(D, f.nx, m), reshape(M2, :, m))
@@ -121,14 +140,24 @@ function forecast(f::Forecaster, H::AbstractArray{<:Real,3}, nsteps::Integer)
 end
 
 """
-    train_forecaster(method, X, dt; stencil=nothing, rng=Xoshiro(1))
+    train_forecaster(method, X, dt; stencil=nothing, physics=nothing, rng=Xoshiro(1))
     train_forecaster(method, model; ntrain=10000, stencil=nothing, rng=Xoshiro(1), x_init=nothing)
 
 時系列 `X`（nx×時刻、間隔 `dt`）から予測モデルを学習し、`Forecaster` を返す。
 `model` を渡すと、そのモデルを `ntrain` ステップ積分したアトラクタ上の軌道を学習データにする。
+
+`physics` に（誤差のある）予報モデルを渡すと、その 1 ステップの変化量も入力に加えるハイブリッド予測になる
+（Pathak et al. 2018 の hybrid forecasting）。学習は、物理モデルの予報をデータで補正する写像を求めることに当たる。
+`physics` の時間刻みは `dt` と同じでなければならない。
 """
 function train_forecaster(method::ForecastMethod, X::AbstractMatrix, dt::Real;
-                          stencil::Union{Nothing,Integer}=nothing, rng::AbstractRNG=Xoshiro(1))
+                          stencil::Union{Nothing,Integer}=nothing, physics::Union{Nothing,AbstractModel}=nothing,
+                          rng::AbstractRNG=Xoshiro(1))
+    if physics !== nothing
+        method isa AR && throw(ArgumentError("AR は 1 変数ごとの予測なので、physics と組み合わせられません"))
+        state_dim(physics) == size(X, 1) || throw(DimensionMismatch("physics と学習データの次元が異なります"))
+        physics.dt ≈ dt || throw(ArgumentError("physics の時間刻み $(physics.dt) が dt=$dt と異なります"))
+    end
     nx, T = size(X, 1), size(X, 2) - 1
     t = @elapsed begin
         ΔX = X[:, 2:end] - X[:, 1:end-1]
@@ -139,19 +168,21 @@ function train_forecaster(method::ForecastMethod, X::AbstractMatrix, dt::Real;
             μ, σ, σd = fill(mean(X), nx), fill(std(X), nx), fill(std(ΔX), nx)
         end
         nseq = stencil === nothing ? 1 : nx
-        Us = reshape(forecaster_inputs(X[:, 1:T], stencil, μ, σ), :, nseq, T)
+        X0 = X[:, 1:T]
+        U = append_physics(forecaster_inputs(X0, stencil, μ, σ), physics, X0, stencil, σd)
+        Us = reshape(U, :, nseq, T)
         Ds = reshape(ΔX ./ σd, :, nseq, T)
         core = fit_core(method, Us, Ds, rng)
     end
-    return Forecaster(method_label(method), core, nx, Float64(dt),
-                      stencil === nothing ? nothing : Int(stencil), μ, σ, σd, t)
+    return Forecaster((physics === nothing ? "" : "Hybrid-") * method_label(method), core, nx, Float64(dt),
+                      stencil === nothing ? nothing : Int(stencil), μ, σ, σd, t, physics)
 end
 
 function train_forecaster(method::ForecastMethod, model::AbstractModel; ntrain::Integer=10000,
-                          stencil=nothing, rng::AbstractRNG=Xoshiro(1), x_init=nothing)
+                          stencil=nothing, physics=nothing, rng::AbstractRNG=Xoshiro(1), x_init=nothing)
     x0 = x_init === nothing ? default_x0(model) .+ randn(rng, state_dim(model)) : x_init
     X = trajectory(model, forecast(model, x0, 1000), ntrain)
-    return train_forecaster(method, X, model.dt; stencil, rng)
+    return train_forecaster(method, X, model.dt; stencil, physics, rng)
 end
 
 """

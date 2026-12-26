@@ -61,7 +61,7 @@ function var4d_cost(w::Var4DWindow, x0)
     db = x0 - w.xb
     J = dot(db, w.Binv * db) / 2
     for (j, s) in enumerate(w.obs_steps)
-        d = w.yo[:, j] - w.obs.H * X[:, s + 1]
+        d = w.yo[:, j] - observe(w.obs, X[:, s + 1])
         J += dot(d, w.Rinv * d) / 2
     end
     return isfinite(J) ? J : oftype(J, Inf)   # 発散した軌道は J = ∞ とする
@@ -83,8 +83,8 @@ function var4d_gradient_adjoint(w::Var4DWindow, x0)
     for s in w.nsteps:-1:1
         if haskey(objs, s)
             j = objs[s]
-            d = w.yo[:, j] - w.obs.H * state(s)
-            λ -= to_state(m, w.obs.H' * (w.Rinv * d))
+            d = w.yo[:, j] - observe(w.obs, state(s))
+            λ -= to_state(m, obs_jacobian(w.obs, state(s))' * (w.Rinv * d))
         end
         λ = adj_step(m, xs[s], λ)                 # x_{s-1} まわりの随伴
     end

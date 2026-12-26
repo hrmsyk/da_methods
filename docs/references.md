@@ -78,6 +78,18 @@
 - Brajard, J., Carrassi, A., Bocquet, M., & Bertino, L. (2020). Combining data assimilation and machine learning to emulate a dynamical model from sparse and noisy observations: A case study with the Lorenz 96 model. *Journal of Computational Science*, 44, 101171. [doi:10.1016/j.jocs.2020.101171](https://doi.org/10.1016/j.jocs.2020.101171)
 - Tomizawa, F., & Sawada, Y. (2021). Combining ensemble Kalman filter and reservoir computing to predict spatiotemporal chaotic systems from imperfect observations and models. *Geoscientific Model Development*, 14, 5623. [doi:10.5194/gmd-14-5623-2021](https://doi.org/10.5194/gmd-14-5623-2021)
 
+## スムーザー・非ガウス・モデル誤差・ノイズのある学習データ（7 章）
+
+- Evensen, G., & van Leeuwen, P. J. (2000). An ensemble Kalman smoother for nonlinear dynamics. *Monthly Weather Review*, 128, 1852–1867. [doi:10.1175/1520-0493(2000)128<1852:AEKSFN>2.0.CO;2](https://doi.org/10.1175/1520-0493%282000%29128%3C1852%3AAEKSFN%3E2.0.CO%3B2)
+- Anderson, J. L. (2001). An ensemble adjustment Kalman filter for data assimilation. *Monthly Weather Review*, 129, 2884–2903. [doi:10.1175/1520-0493(2001)129<2884:AEAKFF>2.0.CO;2](https://doi.org/10.1175/1520-0493%282001%29129%3C2884%3AAEAKFF%3E2.0.CO%3B2)
+- Anderson, J. L. (2010). A non-Gaussian ensemble filter update for data assimilation. *Monthly Weather Review*, 138, 4186–4198. [doi:10.1175/2010MWR3253.1](https://doi.org/10.1175/2010MWR3253.1)
+- Trémolet, Y. (2006). Accounting for an imperfect model in 4D-Var. *Quarterly Journal of the Royal Meteorological Society*, 132, 2483–2504. [doi:10.1256/qj.05.224](https://doi.org/10.1256/qj.05.224)
+- Bocquet, M., Brajard, J., Carrassi, A., & Bertino, L. (2020). Bayesian inference of chaotic dynamics by merging data assimilation, machine learning and expectation-maximization. *Foundations of Data Science*, 2, 55–80. [doi:10.3934/fods.2020004](https://doi.org/10.3934/fods.2020004)
+- Gottwald, G. A., & Reich, S. (2021). Supervised learning from noisy observations: Combining machine-learning techniques with data assimilation. *Physica D*, 423, 132911. [doi:10.1016/j.physd.2021.132911](https://doi.org/10.1016/j.physd.2021.132911)
+- Pathak, J., Wikner, A., Fussell, R., et al. (2018). Hybrid forecasting of chaotic processes: Using machine learning in conjunction with a knowledge-based model. *Chaos*, 28, 041101. [doi:10.1063/1.5028373](https://doi.org/10.1063/1.5028373)
+
+IEnKS（Bocquet & Sakov 2014）、4DEnVar（Liu et al. 2008）、同化と学習の反復（Brajard et al. 2020）は、上の 5・6 章の一覧にあります。
+
 ## アトラクタの制約を使う手法（8 章）
 
 - Benettin, G., Galgani, L., Giorgilli, A., & Strelcyn, J.-M. (1980). Lyapunov characteristic exponents for smooth dynamical systems and for Hamiltonian systems; a method for computing all of them. Part 1: Theory. *Meccanica*, 15, 9–20. [doi:10.1007/BF02128236](https://doi.org/10.1007/BF02128236)

@@ -21,11 +21,14 @@ const METHOD_COLORS = Dict(
     "PF" => colorant"#CC79A7",
     # 追加した手法（Paul Tol の muted パレットから）
     "IEnKF" => colorant"#117733", "EnKF-N" => colorant"#332288", "Hybrid-EnVar" => colorant"#882255",
-    "LPF" => colorant"#999933", "RC-obs" => colorant"#785EF0")
+    "LPF" => colorant"#999933", "RC-obs" => colorant"#785EF0",
+    "EnKS" => colorant"#44AA99", "IEnKS" => colorant"#0B3D1E", "EAKF" => colorant"#6699CC", "RHF" => colorant"#CC3311",
+    "Weak 4D-Var" => colorant"#8C510A", "4DEnVar" => colorant"#AA4499")
 const METHOD_MARKERS = Dict(
     "3D-Var" => :circle, "4D-Var" => :diamond, "EKF" => :utriangle, "EnKF-PO" => :square,
     "ETKF" => :pentagon, "LETKF" => :dtriangle, "PF" => :star5,
-    "IEnKF" => :hexagon, "EnKF-N" => :rtriangle, "Hybrid-EnVar" => :ltriangle, "LPF" => :star4, "RC-obs" => :hexagon)
+    "IEnKF" => :hexagon, "EnKF-N" => :rtriangle, "Hybrid-EnVar" => :ltriangle, "LPF" => :star4, "RC-obs" => :hexagon,
+    "EnKS" => :pentagon, "IEnKS" => :hexagon, "EAKF" => :circle, "RHF" => :star5, "Weak 4D-Var" => :rect, "4DEnVar" => :utriangle)
 
 # 1 in = 100 px として size を指定し、dpi で解像度を決める
 inch(w, h) = (round(Int, 100w), round(Int, 100h))
@@ -59,7 +62,7 @@ function best_summary(d)
     return out
 end
 
-methods_in(s) = [n for n in METHOD_ORDER if any(k -> k[2] == n, keys(s))]
+methods_in(s) = [n for n in ALL_METHODS if any(k -> k[2] == n, keys(s))]
 
 """LETKF の最良値がすべての設定で ETKF と一致するか（L63 では局所化半径 ∞ が最良になる）。"""
 letkf_equals_etkf(s) = all(k -> k[2] != "LETKF" || (haskey(s, (k[1], "ETKF")) &&
@@ -121,7 +124,7 @@ end
 function fig_base(base)
     names = methods_in(base)
     p = plot(; size=inch(7.2, 2.8), ylabel="time-mean RMSE", legend=:topright,
-             title="Flow-dependent methods beat 3D-Var; IEnKF is the most accurate",
+             title="Flow-dependent methods beat 3D-Var; EnKS and IEnKS also use later observations",
              xticks=(1:length(names), names), xrotation=35, xlims=(0.4, length(names) + 0.6))
     for (j, name) in enumerate(names)
         par, m, sd, sp, _, r = base[(0, name)]
@@ -343,6 +346,110 @@ function fig_forecast_da()
 end
 
 # ------------------------------------------------------------------
+# 図 9〜12：extended_experiments.jl の結果
+# ------------------------------------------------------------------
+"""設定 `setting`・値 `v`・手法 `name` で、`col`（"rmse" か "rmse_filter"）のシード平均が最小のパラメータの値（シードごと）。"""
+function best_of(d, setting, v, name; col="rmse")
+    sel = [i for i in eachindex(d["method"]) if d["setting"][i] == setting && d["value"][i] == v && d["method"][i] == name]
+    isempty(sel) && return Float64[]
+    byp = [Float64[d[col][i] for i in sel if d["param"][i] == p] for p in unique(d["param"][sel])]
+    score = [any(isnan, r) ? Inf : mean(r) for r in byp]
+    return isfinite(minimum(score)) ? byp[argmin(score)] : Float64[]
+end
+"""手法ごとの折れ線（シード平均と標準偏差）。発散した設定は描かない。"""
+function best_line!(p, d, setting, xs, name; col="rmse", ls=:solid, label=name)
+    ys = [best_of(d, setting, x, name; col) for x in xs]
+    ok = findall(!isempty, ys)
+    isempty(ok) && return p
+    plot!(p, xs[ok], mean.(ys[ok]); yerror=std.(ys[ok]), color=METHOD_COLORS[name], marker=METHOD_MARKERS[name], ms=3.5, ls,
+          markerstrokecolor=METHOD_COLORS[name], label)
+end
+
+function fig_smoother()
+    d = read_table("smoother")
+    panels = map((("l63", "(a) Lorenz-63 (10 members)"), ("l96", "(b) Lorenz-96 (20 members)"))) do (st, title)
+        lags = sort(unique(d["value"]))
+        p = plot(; xscale=:log2, xlabel="lag / window (observation intervals)", ylabel="best-tuned RMSE", title,
+                 xticks=(lags, string.(lags)), yscale=:log10, ylims=(0.06, 6),
+                 yticks=([0.1, 0.2, 0.5, 1, 2, 5], ["0.1", "0.2", "0.5", "1", "2", "5"]), legend=st == "l63" ? false : :outerright)
+        for name in ("4D-Var", "4DEnVar", "EnKS", "IEnKS")
+            best_line!(p, d, st, lags, name)
+        end
+        best_line!(p, d, st, lags, "EnKS"; col="rmse_filter", ls=:dash, label="ETKF (filter)")
+        best_line!(p, d, st, lags, "IEnKS"; col="rmse_filter", ls=:dash, label="IEnKS (filter)")
+    end
+    savefig_fmt(plot(panels...; layout=grid(1, 2; widths=[0.43, 0.57]), size=inch(7.2, 3.0), left_margin=3Plots.mm, bottom_margin=4Plots.mm), "fig9_smoother")
+end
+
+function fig_nonlinear()
+    d = read_table("nonlinear")
+    ops = ["linear", "abs", "square", "exp"]
+    labs = ["x", "|x|", "x²/10", "exp(x/4)"]
+    p = plot(; yscale=:log10, xlabel="observation operator h(x)", ylabel="best-tuned RMSE", xticks=(1:4, labs), xlims=(0.5, 4.5), ylims=(0.09, 0.7),
+             yticks=([0.1, 0.2, 0.5, 1, 2, 5], ["0.1", "0.2", "0.5", "1", "2", "5"]), legend=:outerright,
+             title="(b) Lorenz-96, nonlinear observations")
+    names = ["4D-Var", "EnKF-N", "LETKF", "EAKF", "RHF", "LPF"]
+    for (j, name) in enumerate(names)
+        x = (1:4) .+ 0.12 .* (j - (length(names) + 1) / 2)
+        ys = [best_of(d, "operator", o, name) for o in ops]
+        for (xi, y) in zip(x, ys)
+            isempty(y) || scatter!(p, fill(xi, length(y)), y; color=METHOD_COLORS[name], marker=METHOD_MARKERS[name], ms=2.5, alpha=0.5,
+                                   markerstrokecolor=METHOD_COLORS[name], label="")
+        end
+        ok = findall(!isempty, ys)
+        scatter!(p, x[ok], mean.(ys[ok]); color=METHOD_COLORS[name], marker=METHOD_MARKERS[name], ms=5, markerstrokecolor=:black, label=name)
+    end
+    ks = [8, 16, 25, 50]
+    q = plot(; xscale=:log2, xlabel="observation interval (steps)", ylabel="best-tuned RMSE", xticks=(ks, string.(ks)),
+             ylims=(0, :auto), legend=:topleft, title="(a) Lorenz-63, linear observations")
+    foreach(name -> best_line!(q, d, "interval", ks, name), ("ETKF", "EAKF", "RHF", "PF"))
+    savefig_fmt(plot(q, p; layout=grid(1, 2; widths=[0.42, 0.58]), size=inch(7.2, 3.0), left_margin=3Plots.mm, bottom_margin=4Plots.mm), "fig10_nonlinear_obs")
+end
+
+function fig_modelerror()
+    d = read_table("modelerror")
+    ws = [1, 2, 4, 8]
+    p = plot(; xscale=:log2, xlabel="lag / window (observation intervals)", ylabel="best-tuned RMSE", xticks=(ws, string.(ws)),
+             yscale=:log10, ylims=(0.3, 5), yticks=([0.3, 0.5, 1, 2, 4], ["0.3", "0.5", "1", "2", "4"]),
+             legend=:outerright, title="Two-scale truth, one-scale forecast model")
+    for name in ("4D-Var", "Weak 4D-Var", "4DEnVar", "EnKS", "IEnKS")
+        best_line!(p, d, "window", ws, name)
+    end
+    hline!(p, [mean(best_of(d, "window", 1, "ETKF"))]; color=METHOD_COLORS["ETKF"], ls=:dash, label="ETKF")
+    hline!(p, [1.0]; color=:gray50, ls=:dot, label="obs. error σₒ")
+    savefig_fmt(plot(p; size=inch(5.0, 3.0), left_margin=3Plots.mm, bottom_margin=3Plots.mm), "fig11_model_error")
+end
+
+function fig_learning()
+    d = read_table("noisy")
+    σs = sort(unique(d["sigma"]))
+    p1 = plot(; xscale=:log10, xlabel="noise in training data σₒ", ylabel="valid time (Lyapunov times)", title="(a) Learning from noisy data",
+              xticks=(σs, string.(round.(σs; digits=2))), ylims=(0, 4.7), legend=:outertop, legend_columns=2)
+    for (name, col, ls, mk) in (("RF (noise-free data)", colorant"#CC3311", :dot, :none), ("RF", colorant"#CC3311", :dash, :utriangle),
+                                ("RF+DA", colorant"#CC3311", :solid, :utriangle), ("RAFDA", colorant"#E69F00", :solid, :diamond),
+                                ("RC (noise-free data)", FORECAST_COLORS["RC"], :dot, :none), ("RC", FORECAST_COLORS["RC"], :dash, :hexagon),
+                                ("RC+DA", FORECAST_COLORS["RC"], :solid, :hexagon))
+        ys = [Float64.(d["valid_lyapunov"][rows_where(d; method=name, sigma=σ)]) for σ in σs]
+        plot!(p1, σs, mean.(ys); yerror=mk == :none ? nothing : std.(ys), color=col, ls, marker=mk, ms=3.5, markerstrokecolor=col, label=name)
+    end
+    h = read_table("hybrid")
+    panels = map((("l63", "(b) Lorenz-63, ρ off by 5%"), ("l96", "(c) Two-scale Lorenz-96"))) do (c, title)
+        ns = sort(filter(>(0), unique(h["ntrain"])))
+        p = plot(; xscale=:log10, xlabel="training length (steps)", ylabel="valid time (Lyapunov times)", title,
+                 xticks=(ns, string.(ns)), xlims=(220, 14000), ylims=(0, c == "l63" ? 13.5 : 7), legend=c == "l63" ? :topleft : false)
+        base = Float64.(h["valid_lyapunov"][rows_where(h; method="Model only", case=c)])
+        hline!(p, [mean(base)]; color=:gray40, ls=:dash, label="imperfect model only")
+        for (name, col, mk) in (("RC", FORECAST_COLORS["RC"], :hexagon), ("Hybrid", colorant"#009E73", :star5))
+            ys = [Float64.(h["valid_lyapunov"][rows_where(h; method=name, case=c, ntrain=n)]) for n in ns]
+            plot!(p, ns, mean.(ys); yerror=std.(ys), color=col, marker=mk, ms=4, markerstrokecolor=col, label=name == "RC" ? "RC only" : "hybrid (model + RC)")
+        end
+        p
+    end
+    p = plot(p1, panels...; layout=@layout([a; [b c]]), size=inch(7.2, 6.4), left_margin=3Plots.mm, bottom_margin=3Plots.mm)
+    savefig_fmt(p, "fig12_learning")
+end
+
+# ------------------------------------------------------------------
 load(name) = best_summary(load_rows(joinpath(RES, "$name.csv")))
 base = load("base")
 fig_timeseries(base)
@@ -353,3 +460,7 @@ isfile(joinpath(RES, "cost.csv")) && fig_cost(load("cost"))
 isfile(joinpath(RES, "l96.csv")) && fig_l96(load("l96"))
 isfile(joinpath(RES, "forecast_valid_l96.csv")) && fig_forecast()
 isfile(joinpath(RES, "forecast_da_l96.csv")) && fig_forecast_da()
+isfile(joinpath(RES, "smoother.csv")) && fig_smoother()
+isfile(joinpath(RES, "nonlinear.csv")) && fig_nonlinear()
+isfile(joinpath(RES, "modelerror.csv")) && fig_modelerror()
+isfile(joinpath(RES, "noisy.csv")) && isfile(joinpath(RES, "hybrid.csv")) && fig_learning()

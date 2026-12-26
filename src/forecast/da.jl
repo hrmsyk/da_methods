@@ -40,31 +40,28 @@ end
 forecast_step!(st::AugmentedEnsemble, method::ForecasterETKF, model) =
     (st.S = forecaster_step(method.forecaster, st.S); st)
 
-function analysis!(st::AugmentedEnsemble, method::ForecasterETKF, obs::LinearObs, y, rng)
+function analysis!(st::AugmentedEnsemble, method::ForecasterETKF, obs::AbstractObs, y, rng)
     nx, m = st.nx, method.m
     sm, X = mean_and_perturbations(st.S, method.inflation)
-    Yb = obs.H * X[1:nx, :]
-    d = y - obs.H * sm[1:nx]
+    yb, Yb = observed_ensemble(obs, sm[1:nx], X[1:nx, :])
+    d = y - yb
     Rinv = inv(obs.R)
-    if isinf(method.loc_radius)
-        wa, Wa = etkf_weights(Yb, d, Rinv, m)
-        st.S = sm .+ X * (wa .+ Wa)
-        return st
-    end
-    locs = obs_locations(obs)
-    nmem = memory_dim(method.forecaster.core)
-    Sa = sm .+ X
-    for i in 1:nx
-        w = [gaspari_cohn(cyclic_distance(i, l, nx) / method.loc_radius) for l in locs]
-        sel = findall(>(0), w)
-        isempty(sel) && continue
-        sw = sqrt.(w[sel])
-        wa, Wa = etkf_weights(Yb[sel, :], d[sel], sw .* Rinv[sel, sel] .* sw', m)
-        rows = vcat(i, nx+(i-1)*nmem+1:nx+i*nmem)      # 成分 i と、それに付随する記憶
-        Sa[rows, :] = sm[rows] .+ X[rows, :] * (wa .+ Wa)
-    end
-    st.S = Sa
+    Ts = ensemble_transforms(nx, Yb, d, Rinv, m, obs_locations(obs), method.loc_radius)
+    st.S = transform_augmented(method.forecaster, sm, X, Ts)
     return st
+end
+
+"""拡張状態 `s̄ + X` に変換行列 `Ts` を掛ける。局所化するときは、成分 i の記憶にも成分 i の変換を使う。"""
+function transform_augmented(f::Forecaster, sm, X, Ts)
+    length(Ts) == 1 && return sm .+ X * Ts[1]
+    nx, nmem = f.nx, memory_dim(f.core)
+    S = sm .+ X
+    for (i, T) in enumerate(Ts)
+        T === nothing && continue
+        rows = vcat(i, nx+(i-1)*nmem+1:nx+i*nmem)      # 成分 i と、それに付随する記憶
+        S[rows, :] = sm[rows] .+ X[rows, :] * T
+    end
+    return S
 end
 
 assimilate(method::ForecasterETKF, exp::TwinExperiment; rng::AbstractRNG=Xoshiro(1)) =

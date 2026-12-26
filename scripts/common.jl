@@ -22,6 +22,9 @@ const BC = climatology_cov(MODEL; nsamples=5000)
 const METHOD_ORDER = ["3D-Var", "4D-Var", "EKF", "EnKF-PO", "ETKF", "LETKF", "PF",
                       "IEnKF", "EnKF-N", "Hybrid-EnVar", "LPF", "RC-obs"]
 const NEW_METHODS = ["IEnKF", "EnKF-N", "Hybrid-EnVar", "LPF", "RC-obs"]   # 後から追加した手法
+# スムーザー・非ガウス・モデル誤差を扱う手法。調整済み比較（base, cost, l96）と extended_experiments.jl だけに入れる
+const EXTENDED_METHODS = ["EnKS", "IEnKS", "EAKF", "RHF", "Weak 4D-Var", "4DEnVar"]
+const ALL_METHODS = vcat(METHOD_ORDER, EXTENDED_METHODS)
 
 """シード `seed` の双子実験。真値の初期値もシードごとに変える。"""
 function twin(seed; obs_interval=BASE.obs_interval, σo=BASE.σo, idx=BASE.idx, nsteps=NSTEPS)
@@ -36,7 +39,7 @@ end
 
 手法 `name` のパラメータ格子。(パラメータの説明, 手法) のベクトルを返す。
 """
-function method_grid(name; m=BASE.m, n=BASE.n, window=BASE.window)
+function method_grid(name; m=BASE.m, n=BASE.n, window=BASE.window, lags=(1, 2, 4, 8))
     αs = (0.0001, 0.0002, 0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2)
     infl = (1.0, 1.02, 1.05, 1.1, 1.2, 1.4)
     if name == "3D-Var"
@@ -66,6 +69,19 @@ function method_grid(name; m=BASE.m, n=BASE.n, window=BASE.window)
     elseif name == "RC-obs"
         return [("rho=$ρ,g=$g,ridge=$λ", ReservoirObserver(spectral_radius=ρ, input_scale=g, ridge=λ))
                 for ρ in (0.6, 0.9, 1.1) for g in (0.1, 0.3, 1.0) for λ in (1e-7, 1e-5, 1e-3)]
+    elseif name == "EnKS"
+        return [("infl=$ρ,lag=$lag", EnKS(; m, inflation=ρ, lag)) for ρ in infl for lag in lags]
+    elseif name == "IEnKS"
+        return [("infl=$ρ,lag=$lag", IEnKS(; m, inflation=ρ, lag)) for ρ in infl for lag in lags]
+    elseif name == "EAKF"
+        return [("infl=$ρ", EAKF(; m, inflation=ρ)) for ρ in infl]
+    elseif name == "RHF"
+        return [("infl=$ρ", RHF(; m, inflation=ρ)) for ρ in infl]
+    elseif name == "Weak 4D-Var"
+        return [("alpha=$α,q=$q", WeakFourDVar(α * BC, q * BC; window))
+                for α in (0.0005, 0.001, 0.002, 0.005, 0.01) for q in (1e-5, 1e-4, 1e-3)]
+    elseif name == "4DEnVar"
+        return [("infl=$ρ", FourDEnVar(; m, inflation=ρ, window)) for ρ in infl]
     end
     error("unknown method $name")
 end
@@ -116,6 +132,18 @@ function method_grid96(name; m=10, n=100)
     elseif name == "RC-obs"
         return [("rho=$ρ,g=$g,r=$r", ReservoirObserver(spectral_radius=ρ, input_scale=g, ridge=1e-6, loc_radius=r))
                 for ρ in (0.6, 0.9, 1.1) for g in (0.05, 0.1) for r in (1.0, 2.0, 3.0)]
+    elseif name == "EnKS"
+        return [("infl=$ρ,r=$r,lag=$lag", EnKS(; m, inflation=ρ, lag, loc_radius=r)) for ρ in infl for r in rs for lag in (2, 4, 8)]
+    elseif name == "IEnKS"
+        return [("infl=$ρ,lag=$lag", IEnKS(; m, inflation=ρ, lag)) for ρ in infl for lag in (2, 4)]
+    elseif name == "EAKF"
+        return [("infl=$ρ,r=$r", EAKF(; m, inflation=ρ, loc_radius=r)) for ρ in infl for r in rs]
+    elseif name == "RHF"
+        return [("infl=$ρ,r=$r", RHF(; m, inflation=ρ, loc_radius=r)) for ρ in infl for r in rs]
+    elseif name == "Weak 4D-Var"
+        return [("alpha=$α,q=$q", WeakFourDVar(α * BC96, q * BC96; window=4)) for α in (0.01, 0.02, 0.05) for q in (1e-5, 1e-4, 1e-3)]
+    elseif name == "4DEnVar"
+        return [("infl=$ρ,r=$r", FourDEnVar(; m, inflation=ρ, window=4, loc_radius=r)) for ρ in infl for r in rs]
     end
     error("unknown method $name")
 end

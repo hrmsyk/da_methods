@@ -26,6 +26,12 @@ const METHOD_COLORS = Dict(
     "Hybrid-EnVar" => RGB(0.53, 0.13, 0.33),   # #882255
     "LPF"          => RGB(0.60, 0.60, 0.20),   # #999933
     "RC-obs"       => RGB(0.47, 0.37, 0.94),   # #785EF0
+    "EnKS"         => RGB(0.27, 0.67, 0.60),   # #44AA99
+    "IEnKS"        => RGB(0.04, 0.24, 0.12),   # #0B3D1E
+    "EAKF"         => RGB(0.40, 0.60, 0.80),   # #6699CC
+    "RHF"          => RGB(0.80, 0.20, 0.07),   # #CC3311
+    "Weak 4D-Var"  => RGB(0.55, 0.32, 0.04),   # #8C510A
+    "4DEnVar"      => RGB(0.67, 0.27, 0.60),   # #AA4499
 )
 const EXTRA_COLORS = [RGB(0.35, 0.20, 0.60), RGB(0.60, 0.35, 0.15), RGB(0.15, 0.15, 0.45)]
 # ラベルの言語。GR バックエンドの既定フォントには日本語の字形がないので英語を既定にする。
@@ -85,7 +91,8 @@ function DAMethods.plot_timeseries(exp::TwinExperiment, results=DAResult[];
                   label=k == 1 ? r.method : "")
         end
         j = findfirst(==(v), ovars)
-        if obs && j !== nothing && !isempty(oidx)
+        # 非線形な観測は状態変数と単位が違うので、重ねて描かない
+        if obs && j !== nothing && !isempty(oidx) && exp.obs isa DAMethods.LinearObs
             scatter!(p, to[oidx], exp.yo[j, oidx]; color=OBS_COLOR, ms=2.5, msw=0,
                      label=k == 1 ? L(:obs) : "")
         end

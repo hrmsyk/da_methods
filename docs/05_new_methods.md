@@ -152,7 +152,7 @@ $$
 アンサンブルの摂動は ETKF（局所化するときは LETKF）の変換で更新し、ハイブリッドの解析平均に付け替えます。
 これは [Wang et al. (2008)](https://doi.org/10.1175/2008MWR2444.1) の hybrid ETKF–3DVAR と同じ構成です。
 $\beta = 0$ なら一定の $\mathbf{B}$ を使う 3D-Var、$\beta = 1$ かつ局所化なしなら ETKF と一致します（テストで確認しています）。
-同化窓内の時間発展もアンサンブルで表す 4DEnVar（[Liu et al. 2008](https://doi.org/10.1175/2008MWR2312.1)）は、このパッケージでは扱っていません。
+同化窓内の時間発展もアンサンブルで表す 4DEnVar（[Liu et al. 2008](https://doi.org/10.1175/2008MWR2312.1)）は、[7 章](07_extended_methods.md)で扱います。
 
 コードとの対応：`HybridEnVar(B; β=0.5, m=10, inflation=1.0, loc_radius=Inf)`（[src/methods/hybrid.jl](../src/methods/hybrid.jl)）。
 

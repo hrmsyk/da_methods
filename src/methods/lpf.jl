@@ -50,10 +50,10 @@ function normalized_weights(lw)
     return w ./ sum(w)
 end
 
-function analysis!(st::EnsembleState, method::LocalParticleFilter, obs::LinearObs, y, rng)
+function analysis!(st::EnsembleState, method::LocalParticleFilter, obs::AbstractObs, y, rng)
     nx, n = size(st.E)
     Rinv = inv(obs.R)
-    innov = y .- obs.H * st.E            # ny × n
+    innov = y .- observe_members(obs, st.E)            # ny × n
     locs = obs_locations(obs)
     u0 = rand(rng) / n                   # すべての格子点で共通の乱数
     Ea = similar(st.E)

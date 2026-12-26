@@ -18,6 +18,7 @@ using OrdinaryDiffEqLowOrderRK: ODEProblem, solve, RK4
 l63_rhs(u, p, t) = [p[1] * (u[2] - u[1]), u[1] * (p[2] - u[3]) - u[2], u[1] * u[2] - p[3] * u[3]]
 
 function DAMethods.var4d_gradient_zygote(w::Var4DWindow, x0)
+    w.obs isa DAMethods.LinearObs || throw(ArgumentError("gradient=:zygote は線形の観測だけに対応しています"))
     m = w.model
     dt = m.dt
     tsave = w.obs_steps .* dt

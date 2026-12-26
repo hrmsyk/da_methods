@@ -59,17 +59,17 @@ function mean_and_perturbations(E, inflation)
     return xm, X
 end
 
-function analysis!(st::EnsembleState, method::EnKF_PO, obs::LinearObs, y, rng)
+function analysis!(st::EnsembleState, method::EnKF_PO, obs::AbstractObs, y, rng)
     m = size(st.E, 2)
     xm, X = mean_and_perturbations(st.E, method.inflation)
     Ef = xm .+ X
-    H, R = obs.H, obs.R
-    Y = H * X
+    R = obs.R
+    yb, Y = observed_ensemble(obs, xm, X)
     K = (X * Y' / (m - 1)) / (Y * Y' / (m - 1) + R)
     # 摂動観測（平均が厳密に y になるよう中心化する）
     D = cholesky(Symmetric(R)).L * randn(rng, obs_dim(obs), m)
     D .-= mean(D; dims=2)
-    st.E = Ef + K * ((y .+ D) - H * Ef)
+    st.E = Ef + K * ((y .+ D) - (yb .+ Y))
     return st
 end
 
@@ -87,11 +87,11 @@ function etkf_weights(Yb, d, Rinv, m)
     return wa, real.(Wa)
 end
 
-function analysis!(st::EnsembleState, method::ETKF, obs::LinearObs, y, rng)
+function analysis!(st::EnsembleState, method::ETKF, obs::AbstractObs, y, rng)
     m = size(st.E, 2)
     xm, X = mean_and_perturbations(st.E, method.inflation)
-    H, R = obs.H, obs.R
-    wa, Wa = etkf_weights(H * X, y - H * xm, inv(R), m)
+    yb, Yb = observed_ensemble(obs, xm, X)
+    wa, Wa = etkf_weights(Yb, y - yb, inv(obs.R), m)
     st.E = xm .+ X * (wa .+ Wa)
     return st
 end
@@ -112,19 +112,15 @@ function gaspari_cohn(r::Real)
     end
 end
 
-"""観測演算子の各行が主に見ている状態成分の番号（観測の「位置」）。"""
-obs_locations(obs::LinearObs) = [argmax(abs.(row)) for row in eachrow(obs.H)]
-
 """成分 i と j の距離（周期境界）。"""
 cyclic_distance(i, j, n) = min(abs(i - j), n - abs(i - j))
 
-function analysis!(st::EnsembleState, method::LETKF, obs::LinearObs, y, rng)
+function analysis!(st::EnsembleState, method::LETKF, obs::AbstractObs, y, rng)
     nx, m = size(st.E)
     xm, X = mean_and_perturbations(st.E, method.inflation)
-    H, R = obs.H, obs.R
-    Yb = H * X
-    d = y - H * xm
-    Rinv = inv(R)
+    yb, Yb = observed_ensemble(obs, xm, X)
+    d = y - yb
+    Rinv = inv(obs.R)
     locs = obs_locations(obs)
     Ea = similar(st.E)
     for i in 1:nx
