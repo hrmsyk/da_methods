@@ -37,3 +37,13 @@ jobs:
       - uses: julia-actions/cache@v2
       - name: Test Plots extension
         run: julia -e 'using Pkg; Pkg.activate(temp=true); Pkg.develop(path="."); Pkg.add("Plots"); include("test/test_plots.jl")'
+  test-speedy-ext:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1.11'
+      - uses: julia-actions/cache@v2
+      - name: Test SpeedyWeather extension
+        run: julia -t 4 -e 'using Pkg; Pkg.activate(temp=true); Pkg.develop(path="."); Pkg.add("SpeedyWeather"); include("test/test_speedy.jl")'

@@ -1,6 +1,7 @@
 # da_methods
 
 Lorenz-63、Lorenz-96、2 スケール Lorenz-96 モデルを対象に、各種データ同化手法と、データから学習する予測手法（リザバーコンピューティング、時系列解析、機械学習）を Julia で実装・比較するパッケージ（`DAMethods.jl`）です。
+全球大気モデル SpeedyWeather.jl での同化（LETKF、4D-Var）も試せます。
 
 [![CI](https://github.com/hrmsyk/da_methods/actions/workflows/CI.yml/badge.svg)](https://github.com/hrmsyk/da_methods/actions/workflows/CI.yml)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/00_quickstart.ipynb)
@@ -35,11 +36,12 @@ Lorenz-63、Lorenz-96、2 スケール Lorenz-96 モデルを対象に、各種�
 | [05_time_series](notebooks/05_time_series.ipynb) | 時系列解析：AR・VAR・アナログ法・NVAR による予測、学習データの長さ、ETKF への組み込み | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/05_time_series.ipynb) |
 | [06_machine_learning](notebooks/06_machine_learning.ipynb) | 機械学習：多層ニューラルネット（MLP）と LSTM による予測、ETKF への組み込み | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/06_machine_learning.ipynb) |
 | [07_attractor](notebooks/07_attractor.ipynb) | アトラクタの制約を使う手法：リヤプノフ指数とアトラクタの次元、不安定部分空間での同化（EKF-AUS）と必要なアンサンブル数、アトラクタへの射影、オートエンコーダ | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/07_attractor.ipynb) |
-| [08_comparison](notebooks/08_comparison.ipynb) | 手法の比較：同じ条件での比較、調整済み比較実験の図（同化手法と、データから学習する手法）、手法の特徴のまとめ | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/08_comparison.ipynb) |
+| [08_speedyweather](notebooks/08_speedyweather.ipynb) | 大気モデルでの同化：全球大気モデル SpeedyWeather.jl（約 10 万変数）の双子実験、球面上の LETKF、局所化・観測密度の影響、自動微分による 4D-Var の結果 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/08_speedyweather.ipynb) |
+| [09_comparison](notebooks/09_comparison.ipynb) | 手法の比較：同じ条件での比較、調整済み比較実験の図（同化手法と、データから学習する手法）、手法の特徴のまとめ | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/09_comparison.ipynb) |
 
 ## 解説ドキュメント
 
-各モデルと同化手法の元になる数式と参考文献は [docs/](docs/README.md) にまとめています（[モデルと双子実験](docs/01_models.md)、[変分法](docs/02_variational.md)、[カルマンフィルタ系](docs/03_kalman.md)、[粒子フィルタ](docs/04_particle_filter.md)、[新しい手法](docs/05_new_methods.md)、[データから学習する手法](docs/06_data_driven.md)、[条件を外した手法](docs/07_extended_methods.md)、[アトラクタの制約を使う手法](docs/08_attractor.md)、[低周波と高周波に分けて学習する](docs/09_frequency_bands.md)、[参考文献](docs/references.md)）。
+各モデルと同化手法の元になる数式と参考文献は [docs/](docs/README.md) にまとめています（[モデルと双子実験](docs/01_models.md)、[変分法](docs/02_variational.md)、[カルマンフィルタ系](docs/03_kalman.md)、[粒子フィルタ](docs/04_particle_filter.md)、[新しい手法](docs/05_new_methods.md)、[データから学習する手法](docs/06_data_driven.md)、[条件を外した手法](docs/07_extended_methods.md)、[アトラクタの制約を使う手法](docs/08_attractor.md)、[低周波と高周波に分けて学習する](docs/09_frequency_bands.md)、[大気モデルでの同化](docs/10_speedyweather.md)、[参考文献](docs/references.md)）。
 
 ## インストール
 
@@ -128,6 +130,13 @@ end
 
 `gradient=:zygote` を使うときは、先に `using SciMLSensitivity, Zygote` を実行してください（拡張モジュールとして読み込まれます）。
 SciMLSensitivity はインストールとプリコンパイルに 10 分程度かかるので、Colab で使わない場合は読み込む必要はありません。
+
+大気モデル SpeedyWeather.jl では、`using DAMethods, SpeedyWeather` としたうえで次の 2 つを使います（使い方は[解説](docs/10_speedyweather.md)）。
+
+| 手法 | コンストラクタ | 主なパラメータ |
+|---|---|---|
+| 球面上の LETKF | `SphereLETKF(; loc_h=1000.0, loc_v=0.5, inflation=1.0, rtps=0.0)` | `loc_h`：水平の局所化半径（km）、`loc_v`：鉛直の局所化半径（気圧の対数の差） |
+| 4D-Var | `SpeedyFourDVar(B; window=4, maxiter=15)` | `B`：`SpectralB` で作る背景誤差共分散。`using Enzyme` も必要 |
 
 ## データから学習する予測手法
 
@@ -347,6 +356,26 @@ Lorenz-96 の比較（図 6）は、40 変数をすべて毎ステップ観測�
 - ノイズがあるときの LSTM では、両帯域の入力で平均 7% 伸びた（信頼区間は 0 を含む）が、周波数で分けずに過去の値を足すだけのほうが伸びた（12%）。
 - 分けるときに予測開始後の値も使ってしまうと、比べた 8 通りのすべてで精度が見かけ上よくなった。
 
+### 大気モデルでの同化
+
+格子点値で約 10 万変数の全球大気モデル [SpeedyWeather.jl](https://github.com/SpeedyWeather/SpeedyWeather.jl) を使った双子実験です（[解説](docs/10_speedyweather.md)、[ノートブック](notebooks/08_speedyweather.ipynb)）。
+地形や海陸のない「水惑星」の設定で、286 か所の観測所から 6 時間ごとに観測します。現実の地球を再現するものではありません。
+
+![大気モデルでの同化](figures/fig_speedy_series.png)
+
+**図**：全球の RMSE（太い線は 3 通りの初期値の平均、破線は LETKF のスプレッド、点線は観測誤差）。
+
+- 20 メンバーの LETKF で、σ = 0.60 の東西風の誤差は、同化なしの 4.69 m/s から 0.23 m/s に下がった（10〜20 日目の平均）。局所化しないと、同化なしより悪くなる。
+- 自動微分（Enzyme）で、物理過程を含むモデルの 24 時間分の勾配を正しく計算できた（差分との相対差は 10⁻⁵ 以下）。
+- その勾配を使った 4D-Var（24 時間の窓）では、東西風の誤差は 0.37 m/s だった（6〜10 日目の平均。同じ期間の LETKF は 0.25 m/s）。背景誤差共分散が簡単なもの（変数どうしの相関なし）なので、手法の優劣を示すものではない。
+
+```bash
+julia --project=scripts/speedy -e 'using Pkg; Pkg.instantiate()'
+julia -t 4 --project=scripts/speedy scripts/speedy/letkf_experiments.jl   # 約 1 時間半（4 スレッド）
+julia --project=scripts/speedy scripts/speedy/var4d_experiments.jl        # 約 3 時間。最初のコンパイルに 10 分以上かかる
+julia --project=scripts/speedy scripts/speedy/figures.jl
+```
+
 ## 可視化と比較
 
 ### 作図関数（Plots.jl）
@@ -404,13 +433,16 @@ src/
   methods/             同化手法
   forecast/            データから学習する予測手法（時系列解析、RC、ニューラルネット）と ETKF への組み込み
   attractor/           アトラクタの制約を使う手法（リヤプノフ指数、AUS、射影、オートエンコーダ）
-ext/                   拡張モジュール：SciMLSensitivity + Zygote による 4D-Var 勾配（L63 のみ）、Plots による作図関数
+  atmosphere/          大気モデル（SpeedyWeather.jl）での双子実験と、球面上の LETKF
+ext/                   拡張モジュール：SciMLSensitivity + Zygote による 4D-Var 勾配（L63 のみ）、Plots による作図関数、
+                       SpeedyWeather.jl との接続、SpeedyWeather.jl + Enzyme による 4D-Var
 scripts/               比較実験（experiments.jl、forecast_experiments.jl、extended_experiments.jl）と作図（figures.jl）。Plots.jl を使う別環境
+scripts/speedy/        大気モデルの実験と作図（SpeedyWeather.jl を使う別環境）
 scripts/viz/           比較ビューアのデータを作るスクリプト
 results/               実験結果の CSV
 figures/               図
 viz/index.html         比較ビューア
-test/runtests.jl       テスト（test_ext.jl, test_plots.jl は拡張のテスト）
+test/runtests.jl       テスト（test_ext.jl, test_plots.jl, test_speedy.jl, test_speedy_var4d.jl は拡張のテスト）
 notebooks/             Colab 対応ノートブック
 docs/                  解説ドキュメント（数式と参考文献）
 ```

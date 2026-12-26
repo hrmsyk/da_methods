@@ -52,6 +52,9 @@ include("attractor/lyapunov.jl")
 include("attractor/aus.jl")
 include("attractor/projection.jl")
 include("attractor/autoencoder.jl")
+include("atmosphere/sphere_letkf.jl")
+include("atmosphere/speedy.jl")
+include("atmosphere/speedy_var4d.jl")
 include("viz.jl")
 
 # モデル
@@ -78,6 +81,10 @@ export BandSplit, train_band_forecaster, train_lowpass_forecaster, split_bands, 
 export lyapunov_spectrum, kaplan_yorke_dimension, EKF_AUS
 export AttractorLibrary, project, attractor_distance, ProjectedDA, ProjectedForecaster
 export Autoencoder, TrainedAutoencoder, train_autoencoder, encode, decode, reconstruct, LatentETKF
+# 球面上の大気モデル（SpeedyRun は `using SpeedyWeather` で有効になる）
+export AtmosGrid, SphereLETKF, StationObs, thin_stations, great_circle, state_range, area_rmse, area_spread
+export SpeedyRun, AtmosTwin, make_atmos_twin, advance!, grid_state, grid_state!, add_increment!, save_state, load_state!
+export SpeedyFourDVar, SpectralB
 # 比較・可視化（作図関数は `using Plots` で有効になる）
 export compare, summary_table, observed_vars, obs_times, model_times
 export plot_timeseries, plot_error, plot_phase, plot_hovmoller, plot_summary, plot_dashboard, method_color, set_plot_language
