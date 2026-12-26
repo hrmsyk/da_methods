@@ -100,6 +100,12 @@ IEnKS（Bocquet & Sakov 2014）、4DEnVar（Liu et al. 2008）、同化と学習
 - Hinton, G. E., & Salakhutdinov, R. R. (2006). Reducing the dimensionality of data with neural networks. *Science*, 313, 504–507. [doi:10.1126/science.1127647](https://doi.org/10.1126/science.1127647)
 - Peyron, M., Fillion, A., Gürol, S., Marchais, V., Gratton, S., Boudier, P., & Goret, G. (2021). Latent space data assimilation by using deep learning. *Quarterly Journal of the Royal Meteorological Society*, 147, 3759–3777. [doi:10.1002/qj.4153](https://doi.org/10.1002/qj.4153)
 
+## 低周波と高周波に分けた学習（9 章）
+
+- Jiang, K., Wu, C., & Chen, Y. (2024). Revisiting the efficacy of signal decomposition in AI-based time series prediction. [arXiv:2405.06986](https://arxiv.org/abs/2405.06986)
+- Chakraborty, D., Mohan, A. T., & Maulik, R. (2025). Binned spectral power loss for improved prediction of chaotic systems. [arXiv:2502.00472](https://arxiv.org/abs/2502.00472)
+- Tanaka, G., Matsumori, T., Yoshida, H., & Aihara, K. (2022). Reservoir computing with diverse timescales for prediction of multiscale dynamics. *Physical Review Research*, 4, L032014. [doi:10.1103/PhysRevResearch.4.L032014](https://doi.org/10.1103/PhysRevResearch.4.L032014)
+
 ## 教科書・レビュー
 
 - Kalnay, E. (2003). *Atmospheric Modeling, Data Assimilation and Predictability*. Cambridge University Press. [doi:10.1017/CBO9780511802270](https://doi.org/10.1017/CBO9780511802270)

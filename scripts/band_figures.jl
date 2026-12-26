@@ -35,7 +35,7 @@ end
 function fig_bands()
     d = table("test")
     panels = map(("RC", "LSTM")) do method
-        p = plot(; title=method, ylabel="valid prediction time", xticks=(1:3, last.(CONDS)), xlims=(0.5, 3.5), ylims=(0, 1.9),
+        p = plot(; title=method, ylabel="valid prediction time (MTU)", xticks=(1:3, last.(CONDS)), xlims=(0.5, 3.5), ylims=(0, 1.9),
                  legend=method == "RC" ? :outertop : false, legend_columns=3)
         for (k, (cond, _)) in enumerate(CONDS), (j, (arm, lab, c, mk)) in enumerate(ARMS)
             strip!(p, k + 0.17 * (j - 3), valid(d, cond, method, arm), c, mk, k == 1 ? lab : "")
@@ -48,8 +48,8 @@ end
 function fig_leak()
     d = table("leak")
     panels = map((("sum", "Bands predicted separately"), ("lowpass", "High band discarded"))) do (arm, title)
-        p = plot(; title, ylabel="valid prediction time", xticks=(1:4, ["RC\nno noise", "RC\nnoise 30%", "LSTM\nno noise", "LSTM\nnoise 30%"]),
-                 xlims=(0.5, 4.5), ylims=(0, Inf), legend=arm == "sum" ? :topleft : false)
+        p = plot(; title, ylabel="valid prediction time (MTU)", xticks=(1:4, ["RC\nno noise", "RC\nnoise 30%", "LSTM\nno noise", "LSTM\nnoise 30%"]),
+                 xlims=(0.5, 4.5), ylims=(0, 2.1), legend=arm == "sum" ? :topleft : false)
         for (k, (method, cond)) in enumerate((("RC", "clean"), ("RC", "noisy"), ("LSTM", "clean"), ("LSTM", "noisy")))
             for (leak, dx, c, mk, lab) in ((false, -0.15, colorant"#0072B2", :circle, "past data only"),
                                            (true, 0.15, colorant"#D55E00", :diamond, "split uses future data"))
@@ -58,7 +58,7 @@ function fig_leak()
         end
         p
     end
-    savefig_fmt(plot(panels...; layout=(1, 2), size=inch(7.2, 3.2), left_margin=3Plots.mm, bottom_margin=5Plots.mm), "fig_bands_leak")
+    savefig_fmt(plot(panels...; layout=(1, 2), size=inch(7.2, 3.4), left_margin=3Plots.mm, bottom_margin=5Plots.mm), "fig_bands_leak")
 end
 
 const FIGS = Dict("bands" => fig_bands, "leak" => fig_leak)
