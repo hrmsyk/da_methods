@@ -46,6 +46,7 @@ include("forecast/reservoir.jl")
 include("forecast/neural.jl")
 include("forecast/da.jl")
 include("forecast/noisy.jl")
+include("forecast/bands.jl")
 include("attractor/lyapunov.jl")
 include("attractor/aus.jl")
 include("attractor/projection.jl")
@@ -71,6 +72,7 @@ export ReservoirObserver, TrainedReservoir, train_reservoir, conditional_lyapuno
 export ForecastMethod, Forecaster, train_forecaster, forecast_skill, ForecasterETKF
 export AR, VAR, NVAR, Analog, ESN, MLP, LSTM, RandomFeatures
 export train_forecaster_iterative, train_forecaster_rafda, smooth_observations
+export BandSplit, train_band_forecaster, train_lowpass_forecaster, split_bands, split_bands_full, window_fft_weights, delay_weights
 # アトラクタの制約を使う手法
 export lyapunov_spectrum, kaplan_yorke_dimension, EKF_AUS
 export AttractorLibrary, project, attractor_distance, ProjectedDA, ProjectedForecaster
