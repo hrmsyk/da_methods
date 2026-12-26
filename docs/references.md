@@ -59,6 +59,25 @@
 - Farchi, A., & Bocquet, M. (2018). Review article: Comparison of local particle filters and new implementations. *Nonlinear Processes in Geophysics*, 25, 765–807. [doi:10.5194/npg-25-765-2018](https://doi.org/10.5194/npg-25-765-2018)
 - van Leeuwen, P. J., Künsch, H. R., Nerger, L., Potthast, R., & Reich, S. (2019). Particle filters for high-dimensional geoscience applications: A review. *Quarterly Journal of the Royal Meteorological Society*, 145, 2335–2365. [doi:10.1002/qj.3551](https://doi.org/10.1002/qj.3551)
 
+## データから学習する手法（6 章）
+
+- 田中剛平 (2019). リザバーコンピューティングの概念と最近の動向. *電子情報通信学会誌*, 102(2), 108–113.
+- 犬伏正信・吉村和之 (2019). リザバーコンピューティングに適した力学系の特性と構造. *電子情報通信学会誌*, 102(2), 114–120.
+- 潮雅之・中嶋浩平 (2024). リザバーコンピューティング：原理と生態学における応用可能性. *日本生態学会誌*, 74, 229–238.
+- Jaeger, H., & Haas, H. (2004). Harnessing nonlinearity: Predicting chaotic systems and saving energy in wireless communication. *Science*, 304, 78–80. [doi:10.1126/science.1091277](https://doi.org/10.1126/science.1091277)
+- Lu, Z., Pathak, J., Hunt, B., Girvan, M., Brockett, R., & Ott, E. (2017). Reservoir observers: Model-free inference of unmeasured variables in chaotic systems. *Chaos*, 27, 041102. [doi:10.1063/1.4979665](https://doi.org/10.1063/1.4979665)
+- Inubushi, M., & Yoshimura, K. (2017). Reservoir computing beyond memory-nonlinearity trade-off. *Scientific Reports*, 7, 10199. [doi:10.1038/s41598-017-10257-6](https://doi.org/10.1038/s41598-017-10257-6)
+- Pathak, J., Hunt, B., Girvan, M., Lu, Z., & Ott, E. (2018). Model-free prediction of large spatiotemporally chaotic systems from data: A reservoir computing approach. *Physical Review Letters*, 120, 024102. [doi:10.1103/PhysRevLett.120.024102](https://doi.org/10.1103/PhysRevLett.120.024102)
+- Gauthier, D. J., Bollt, E., Griffith, A., & Barbosa, W. A. S. (2021). Next generation reservoir computing. *Nature Communications*, 12, 5564. [doi:10.1038/s41467-021-25801-2](https://doi.org/10.1038/s41467-021-25801-2)
+- Sims, C. A. (1980). Macroeconomics and reality. *Econometrica*, 48, 1–48. [doi:10.2307/1912017](https://doi.org/10.2307/1912017)
+- Lorenz, E. N. (1969). Atmospheric predictability as revealed by naturally occurring analogues. *Journal of the Atmospheric Sciences*, 26, 636–646. [doi:10.1175/1520-0469(1969)26<636:APARBN>2.0.CO;2](https://doi.org/10.1175/1520-0469%281969%2926%3C636%3AAPARBN%3E2.0.CO%3B2)
+- Rumelhart, D. E., Hinton, G. E., & Williams, R. J. (1986). Learning representations by back-propagating errors. *Nature*, 323, 533–536. [doi:10.1038/323533a0](https://doi.org/10.1038/323533a0)
+- Hochreiter, S., & Schmidhuber, J. (1997). Long short-term memory. *Neural Computation*, 9, 1735–1780. [doi:10.1162/neco.1997.9.8.1735](https://doi.org/10.1162/neco.1997.9.8.1735)
+- Kingma, D. P., & Ba, J. (2015). Adam: A method for stochastic optimization. ICLR 2015. [arXiv:1412.6980](https://arxiv.org/abs/1412.6980)
+- Lguensat, R., Tandeo, P., Ailliot, P., Pulido, M., & Fablet, R. (2017). The analog data assimilation. *Monthly Weather Review*, 145(10), 4093–4107.
+- Brajard, J., Carrassi, A., Bocquet, M., & Bertino, L. (2020). Combining data assimilation and machine learning to emulate a dynamical model from sparse and noisy observations: A case study with the Lorenz 96 model. *Journal of Computational Science*, 44, 101171. [doi:10.1016/j.jocs.2020.101171](https://doi.org/10.1016/j.jocs.2020.101171)
+- Tomizawa, F., & Sawada, Y. (2021). Combining ensemble Kalman filter and reservoir computing to predict spatiotemporal chaotic systems from imperfect observations and models. *Geoscientific Model Development*, 14, 5623. [doi:10.5194/gmd-14-5623-2021](https://doi.org/10.5194/gmd-14-5623-2021)
+
 ## 教科書・レビュー
 
 - Kalnay, E. (2003). *Atmospheric Modeling, Data Assimilation and Predictability*. Cambridge University Press. [doi:10.1017/CBO9780511802270](https://doi.org/10.1017/CBO9780511802270)

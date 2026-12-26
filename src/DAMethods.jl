@@ -1,7 +1,7 @@
 """
     DAMethods
 
-Lorenz-63 / Lorenz-96 モデルを対象に、各種データ同化手法（3D-Var, 4D-Var, EKF, EnKF, 粒子フィルタと、IEnKF, EnKF-N, ハイブリッド EnVar, 局所粒子フィルタ）を
+Lorenz-63 / Lorenz-96 モデルを対象に、各種データ同化手法（3D-Var, 4D-Var, EKF, EnKF, 粒子フィルタと、IEnKF, EnKF-N, ハイブリッド EnVar, 局所粒子フィルタ、リザバーコンピューティング）を
 実装・比較するためのパッケージ。
 """
 module DAMethods
@@ -12,6 +12,7 @@ using Statistics
 using StaticArrays
 using ForwardDiff
 import Optim
+using NearestNeighbors: KDTree, knn
 import OrdinaryDiffEqLowOrderRK
 using OrdinaryDiffEqLowOrderRK: ODEProblem, solve, RK4
 using OrdinaryDiffEqTsit5: Tsit5
@@ -33,6 +34,12 @@ include("methods/ienkf.jl")
 include("methods/enkfn.jl")
 include("methods/hybrid.jl")
 include("methods/lpf.jl")
+include("methods/reservoir.jl")
+include("forecast/common.jl")
+include("forecast/regression.jl")
+include("forecast/reservoir.jl")
+include("forecast/neural.jl")
+include("forecast/da.jl")
 include("viz.jl")
 
 # モデル
@@ -48,6 +55,10 @@ export rmse, mean_rmse, ensemble_spread
 # 同化手法
 export climatology_cov, ThreeDVar, FourDVar, EKF, EnKF_PO, ETKF, LETKF, ParticleFilter
 export IEnKF, EnKF_N, HybridEnVar, LocalParticleFilter
+export ReservoirObserver, TrainedReservoir, train_reservoir, conditional_lyapunov
+# データから学習する予測手法
+export ForecastMethod, Forecaster, train_forecaster, forecast_skill, ForecasterETKF
+export AR, VAR, NVAR, Analog, ESN, MLP, LSTM
 # 比較・可視化（作図関数は `using Plots` で有効になる）
 export compare, summary_table, observed_vars, obs_times, model_times
 export plot_timeseries, plot_error, plot_phase, plot_hovmoller, plot_summary, plot_dashboard, method_color, set_plot_language

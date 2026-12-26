@@ -1,6 +1,6 @@
 # da_methods
 
-Lorenz-63、Lorenz-96、2 スケール Lorenz-96 モデルを対象に、各種データ同化手法を Julia で実装・比較するパッケージ（`DAMethods.jl`）です。
+Lorenz-63、Lorenz-96、2 スケール Lorenz-96 モデルを対象に、各種データ同化手法と、データから学習する予測手法（リザバーコンピューティング、時系列解析、機械学習）を Julia で実装・比較するパッケージ（`DAMethods.jl`）です。
 
 [![CI](https://github.com/hrmsyk/da_methods/actions/workflows/CI.yml/badge.svg)](https://github.com/hrmsyk/da_methods/actions/workflows/CI.yml)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/00_quickstart.ipynb)
@@ -33,10 +33,11 @@ Lorenz-63、Lorenz-96、2 スケール Lorenz-96 モデルを対象に、各種�
 | [03_particle_filter](notebooks/03_particle_filter.ipynb) | 粒子フィルタ：重み付き粒子、重みの縮退と有効粒子数、リサンプリングと jitter、粒子数 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/03_particle_filter.ipynb) |
 | [04_comparison](notebooks/04_comparison.ipynb) | 手法の比較：同じ条件での比較、調整済み比較実験の図、手法の特徴のまとめ | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/04_comparison.ipynb) |
 | [05_new_methods](notebooks/05_new_methods.ipynb) | 新しい手法：IEnKF（観測間隔と非線形性）、EnKF-N（インフレーションの自動調整）、ハイブリッド EnVar（β の効果）、局所粒子フィルタ（Lorenz-96） | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/05_new_methods.ipynb) |
+| [06_data_driven](notebooks/06_data_driven.ipynb) | データから学習する手法：リザバーの同期条件、リザバー観測器、7 手法の予測（AR・VAR・アナログ法・NVAR・RC・MLP・LSTM）、ETKF への組み込み | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/06_data_driven.ipynb) |
 
 ## 解説ドキュメント
 
-各モデルと同化手法の元になる数式と参考文献は [docs/](docs/README.md) にまとめています（[モデルと双子実験](docs/01_models.md)、[変分法](docs/02_variational.md)、[カルマンフィルタ系](docs/03_kalman.md)、[粒子フィルタ](docs/04_particle_filter.md)、[新しい手法](docs/05_new_methods.md)、[参考文献](docs/references.md)）。
+各モデルと同化手法の元になる数式と参考文献は [docs/](docs/README.md) にまとめています（[モデルと双子実験](docs/01_models.md)、[変分法](docs/02_variational.md)、[カルマンフィルタ系](docs/03_kalman.md)、[粒子フィルタ](docs/04_particle_filter.md)、[新しい手法](docs/05_new_methods.md)、[データから学習する手法](docs/06_data_driven.md)、[参考文献](docs/references.md)）。
 
 ## インストール
 
@@ -100,6 +101,7 @@ exp.xt_full   # 速い変数 Y も含む真値
 | EnKF-N（有限サイズ EnKF） | `EnKF_N(; m=10, loc_radius=Inf)` | インフレーション不要（Bocquet 2011）。`loc_radius` で局所化 |
 | ハイブリッド EnVar | `HybridEnVar(B; β=0.5, m=10, inflation=1.0, loc_radius=Inf)` | `β`：アンサンブル共分散の重み（Hamill & Snyder 2000; Lorenc 2003） |
 | 局所粒子フィルタ | `LocalParticleFilter(; n=100, loc_radius=Inf, jitter=0.1)` | 重みを格子点ごとに局所化（Penny & Miyoshi 2016; Farchi & Bocquet 2018） |
+| リザバー観測器（RC-obs） | `ReservoirObserver(; n=300, spectral_radius=0.9, input_scale=0.3, ridge=1e-7, loc_radius=Inf)` | 観測の履歴から状態を直接推定する（Lu et al. 2017）。実行時に予報モデルを使わない |
 
 ```julia
 Bc  = climatology_cov(m)                       # 気候学的共分散
@@ -114,11 +116,40 @@ end
 `gradient=:zygote` を使うときは、先に `using SciMLSensitivity, Zygote` を実行してください（拡張モジュールとして読み込まれます）。
 SciMLSensitivity はインストールとプリコンパイルに 10 分程度かかるので、Colab で使わない場合は読み込む必要はありません。
 
+## データから学習する予測手法
+
+方程式を使わず、時系列データだけから 1 ステップ先を学習し、繰り返して先まで予測します。
+
+| 手法 | コンストラクタ | 分類 |
+|---|---|---|
+| 自己回帰（AR） | `AR(; p=10)` | 時系列解析 |
+| ベクトル自己回帰（VAR） | `VAR(; p=2)` | 時系列解析 |
+| アナログ法 | `Analog(; k=20, local_linear=true)` | 時系列解析 |
+| 非線形ベクトル自己回帰（NVAR） | `NVAR(; p=2, degree=2)` | 時系列解析と RC の中間 |
+| リザバーコンピューティング（RC） | `ESN(; n=300, spectral_radius=0.9, input_scale=0.3)` | 機械学習 |
+| 多層ニューラルネット（MLP） | `MLP(; hidden=(64, 64), iterations=10000)` | 深層学習 |
+| LSTM | `LSTM(; hidden=48, iterations=3000)` | 深層学習 |
+
+```julia
+f = train_forecaster(ESN(), m; ntrain=10000)       # モデルの軌道から学習（行列 X と時間幅 dt を渡せば手持ちのデータでも可）
+H = trajectory(m, x0, 200)                          # 現在までの履歴
+P = forecast(f, H, 500)                             # 500 ステップ先まで予測
+
+# 予報モデルの代わりに ETKF の予報に使う
+res = assimilate(ForecasterETKF(f; m=10, inflation=1.05), exp)
+
+# Lorenz-96 では、両側 2 個までの近傍だけを使う共通の規則として学習する（stencil）
+f96 = train_forecaster(LSTM(), Lorenz96(); ntrain=3000, stencil=2)
+```
+
+ニューラルネットは Flux.jl などを使わずに書いてあるので、Colab でも追加のインストールは要りません。
+
 ## 比較実験
 
 ```sh
 julia --project=scripts -e 'using Pkg; Pkg.instantiate()'
 julia --project=scripts -t auto scripts/experiments.jl   # 約 40 分（4 スレッド、Lorenz-96 を含む）。results/*.csv を出力
+julia --project=scripts -t auto scripts/forecast_experiments.jl   # 約 30 分（4 スレッド）。予測手法の比較（図 7, 8）
 julia --project=scripts scripts/figures.jl               # figures/*.png を出力（FIG_FORMAT=pdf で PDF）
 ```
 
@@ -126,7 +157,7 @@ julia --project=scripts scripts/figures.jl               # figures/*.png を出�
 5000 ステップ同化して先頭 500 ステップを除いた RMSE の時間平均、真値と観測を変えた 5 シード。
 各手法はパラメータ（3D-Var/4D-Var は B = α × 気候学的共分散の α、EKF/EnKF はインフレーション係数、
 LETKF は局所化半径も、PF は jitter、ハイブリッド EnVar は α・β・インフレーション、LPF は jitter と局所化半径、
-EnKF-N は調整なし）を格子で走査し、5 シード平均 RMSE が最小のものを用いています
+RC-obs はスペクトル半径・入力の大きさ・正則化係数（Lorenz-96 では正則化係数の代わりに局所化半径）、EnKF-N は調整なし）を格子で走査し、5 シード平均 RMSE が最小のものを用いています
 （調整と評価に同じシードを使っているので、値はやや楽観的です）。
 Lorenz-96 の比較（図 6）は、40 変数をすべて毎ステップ観測（σₒ = 1）、2000 ステップのうち先頭 500 を除いた RMSE、5 シード、
 アンサンブル 10 メンバー・粒子 100 個です。
@@ -151,12 +182,25 @@ Lorenz-96 の比較（図 6）は、40 変数をすべて毎ステップ観測�
 
 ![計算コスト](figures/fig5_cost.png)
 
-**図 5**：5000 ステップの同化にかかった時間（1 スレッド、コンパイル時間を除く、5 シード平均）と RMSE。
+**図 5**：5000 ステップの同化にかかった時間（1 スレッド、コンパイル時間を除く、5 シード平均）と RMSE。RC-obs は学習（1 秒程度）の時間を含みません。
 
 ![Lorenz-96](figures/fig6_l96.png)
 
 **図 6**：Lorenz-96（40 変数）での調整済み RMSE（対数軸）。点は各シード（n = 5）、横線はその平均、破線は観測誤差。
 アンサンブルは 10 メンバーで、局所化を使える手法（LETKF、EnKF-N、ハイブリッド EnVar、LPF）は局所化半径も走査しています。
+
+![予測手法](figures/fig7_forecast.png)
+
+**図 7**：データから学習する手法の予測精度。左は 10000 ステップで学習したときのリード時間ごとの RMSE（灰色の破線は気候値、点線は持続予報、5 シードの幾何平均）。
+右は学習データの長さと有効予測時間（誤差が気候学的なばらつきの 40% を超えるまでの時間、リヤプノフ時間単位。誤差棒は 5 シードの標準偏差）。AR と VAR はほぼ重なっています。
+
+![予測手法を使った同化](figures/fig8_forecast_da.png)
+
+**図 8**：学習した予測モデルを予報に使ったときの同化の RMSE（インフレーションは調整済み）。色は図 7 と同じ。左は Lorenz-63 の ETKF（黒の実線は正しい予報モデルを使った場合、破線は観測誤差）、
+右は Lorenz-96 の LETKF（10000 ステップで学習、局所化半径 4 に固定、点は各シード、横線は平均）。
+
+学習データは誤差のないモデル軌道です。各手法の設定（遅れの長さ、ノード数、学習の繰り返し回数など）は、評価と別のシードの予備実験で手で選びました。
+アナログ法の事例数は 10000 が上限です。設定は `scripts/forecast_experiments.jl` にあります。
 
 **主な結果**
 
@@ -166,9 +210,13 @@ Lorenz-96 の比較（図 6）は、40 変数をすべて毎ステップ観測�
 - EnKF-N はインフレーションを調整しなくても、調整済み ETKF に近い精度（0.27 対 0.26）になる。ただし 3 メンバーでは発散した（図 4）。
 - ハイブリッド EnVar は、L63 では気候学的共分散を混ぜる効果が小さく、ETKF より劣る（0.37）。最良の β は走査範囲の上端 0.75 で、β = 1 は ETKF に一致する。
 - Lorenz-63 には空間構造がないため、LETKF と LPF は局所化半径 ∞ が常に最良だった（LETKF は ETKF と、LPF は毎回リサンプリングする PF と同じ）。
-- PF は 300 粒子以上で EnKF を上回るが、計算時間は ETKF の約 7.5 倍（100 粒子時点）。IEnKF は ETKF の約 1.8 倍。EnKF-PO は少数メンバーで劣化し、ETKF は 3 メンバーでも安定（図 4, 5）。
+- PF は 300 粒子以上で EnKF を上回るが、計算時間は ETKF の約 8 倍（100 粒子時点）。IEnKF は ETKF の約 1.8 倍。EnKF-PO は少数メンバーで劣化し、ETKF は 3 メンバーでも安定（図 4, 5）。
 - 4D-Var は窓を長くすると精度が上がるが、窓が長く B が小さすぎるとコスト関数の多峰性により局所解に落ちるシードが現れる（Pires, Vautard & Talagrand, 1996, Tellus A で知られた問題）。
 - Lorenz-96（40 変数、10 メンバー）では、局所化しない EnKF 系（EnKF-PO、ETKF、IEnKF）は観測誤差を超える誤差になり、PF も 100 粒子では足りない。局所化した LETKF と EnKF-N（0.21〜0.22）、EKF（0.21）が最良で、ハイブリッド EnVar（0.29）、LPF（0.35）がそれに続く。LPF は PF の誤差を約 3.5 分の 1 にした（図 6）。
+- リザバー観測器（RC-obs）は、実行時に予報モデルを使わないのに、Lorenz-63 のすべての条件で 3D-Var より精度が高い（基準設定で 0.57 対 0.72）。ただしアンサンブル手法や 4D-Var には及ばない（図 2, 3）。Lorenz-96 では 0.51 で、3D-Var（0.41）より悪い（図 6）。
+- 予測では、Lorenz-63 は RC（9.6 リヤプノフ時間）と NVAR（7.3）、Lorenz-96 は LSTM（3.0）と RC（2.7）が長く予測できた。線形の AR・VAR はどちらでも 0.5 未満だった（図 7、学習 10000 ステップ）。ただし、RC は Lorenz-96 で、アナログ法は Lorenz-63 で、有効予測時間を過ぎたあとに予測値が発散することがある。
+- NVAR は 2 次の多項式で書ける Lorenz-63 に特に有利な手法である。MLP と LSTM は小さなネットワークを短時間学習しただけなので、深層学習の上限を示すものではない。
+- 学習した予測モデルを ETKF に組み込むと、Lorenz-63 では RC と NVAR が 1000 ステップの学習だけで正しい予報モデルと同じ精度（0.26）になった。Lorenz-96 では LSTM（0.26）と RC（0.29）が正しいモデル（0.23）に近い。AR・VAR を使うと観測誤差と同程度か、それより悪い（図 8）。
 
 ## 可視化と比較
 
@@ -224,7 +272,8 @@ src/
   viz.jl               比較の補助関数と作図関数の宣言
   twin.jl              双子実験（真値・観測の生成）と同化手法の共通インターフェース
   metrics.jl           RMSE・スプレッド
-  methods/             同化手法（common, var3d, var4d, ekf, enkf, pf）
+  methods/             同化手法
+  forecast/            データから学習する予測手法（時系列解析、RC、ニューラルネット）と ETKF への組み込み
 ext/                   拡張モジュール：SciMLSensitivity + Zygote による 4D-Var 勾配（L63 のみ）、Plots による作図関数
 scripts/               比較実験（experiments.jl）と作図（figures.jl）。Plots.jl を使う別環境
 scripts/viz/           比較ビューアのデータを作るスクリプト
