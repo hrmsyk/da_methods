@@ -78,6 +78,16 @@
 - Brajard, J., Carrassi, A., Bocquet, M., & Bertino, L. (2020). Combining data assimilation and machine learning to emulate a dynamical model from sparse and noisy observations: A case study with the Lorenz 96 model. *Journal of Computational Science*, 44, 101171. [doi:10.1016/j.jocs.2020.101171](https://doi.org/10.1016/j.jocs.2020.101171)
 - Tomizawa, F., & Sawada, Y. (2021). Combining ensemble Kalman filter and reservoir computing to predict spatiotemporal chaotic systems from imperfect observations and models. *Geoscientific Model Development*, 14, 5623. [doi:10.5194/gmd-14-5623-2021](https://doi.org/10.5194/gmd-14-5623-2021)
 
+## アトラクタの制約を使う手法（8 章）
+
+- Benettin, G., Galgani, L., Giorgilli, A., & Strelcyn, J.-M. (1980). Lyapunov characteristic exponents for smooth dynamical systems and for Hamiltonian systems; a method for computing all of them. Part 1: Theory. *Meccanica*, 15, 9–20. [doi:10.1007/BF02128236](https://doi.org/10.1007/BF02128236)
+- Kaplan, J. L., & Yorke, J. A. (1979). Chaotic behavior of multidimensional difference equations. In *Functional Differential Equations and Approximation of Fixed Points*, Lecture Notes in Mathematics, 730, 204–227. [doi:10.1007/BFb0064319](https://doi.org/10.1007/BFb0064319)
+- Trevisan, A., & Palatella, L. (2011). On the Kalman filter error covariance collapse into the unstable subspace. *Nonlinear Processes in Geophysics*, 18, 243–250. [doi:10.5194/npg-18-243-2011](https://doi.org/10.5194/npg-18-243-2011)
+- Bocquet, M., & Carrassi, A. (2017). Four-dimensional ensemble variational data assimilation and the unstable subspace. *Tellus A*, 69, 1304504. [doi:10.1080/16000870.2017.1304504](https://doi.org/10.1080/16000870.2017.1304504)
+- Grassberger, P., Hegger, R., Kantz, H., Schaffrath, C., & Schreiber, T. (1993). On noise reduction methods for chaotic data. *Chaos*, 3, 127–141. [doi:10.1063/1.165979](https://doi.org/10.1063/1.165979)
+- Hinton, G. E., & Salakhutdinov, R. R. (2006). Reducing the dimensionality of data with neural networks. *Science*, 313, 504–507. [doi:10.1126/science.1127647](https://doi.org/10.1126/science.1127647)
+- Peyron, M., Fillion, A., Gürol, S., Marchais, V., Gratton, S., Boudier, P., & Goret, G. (2021). Latent space data assimilation by using deep learning. *Quarterly Journal of the Royal Meteorological Society*, 147, 3759–3777. [doi:10.1002/qj.4153](https://doi.org/10.1002/qj.4153)
+
 ## 教科書・レビュー
 
 - Kalnay, E. (2003). *Atmospheric Modeling, Data Assimilation and Predictability*. Cambridge University Press. [doi:10.1017/CBO9780511802270](https://doi.org/10.1017/CBO9780511802270)
