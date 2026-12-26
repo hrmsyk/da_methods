@@ -34,11 +34,12 @@ Lorenz-63、Lorenz-96、2 スケール Lorenz-96 モデルを対象に、各種�
 | [04_reservoir_computing](notebooks/04_reservoir_computing.ipynb) | リザバーコンピューティング：リザバーの同期条件、リザバー観測器、RC による予測、学習データの長さ、ETKF への組み込み、ノイズのある観測からの学習、不完全な物理モデルとのハイブリッド予測 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/04_reservoir_computing.ipynb) |
 | [05_time_series](notebooks/05_time_series.ipynb) | 時系列解析：AR・VAR・アナログ法・NVAR による予測、学習データの長さ、ETKF への組み込み | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/05_time_series.ipynb) |
 | [06_machine_learning](notebooks/06_machine_learning.ipynb) | 機械学習：多層ニューラルネット（MLP）と LSTM による予測、ETKF への組み込み | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/06_machine_learning.ipynb) |
-| [07_comparison](notebooks/07_comparison.ipynb) | 手法の比較：同じ条件での比較、調整済み比較実験の図（同化手法と、データから学習する手法）、手法の特徴のまとめ | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/07_comparison.ipynb) |
+| [07_attractor](notebooks/07_attractor.ipynb) | アトラクタの制約を使う手法：リヤプノフ指数とアトラクタの次元、不安定部分空間での同化（EKF-AUS）と必要なアンサンブル数、アトラクタへの射影、オートエンコーダ | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/07_attractor.ipynb) |
+| [08_comparison](notebooks/08_comparison.ipynb) | 手法の比較：同じ条件での比較、調整済み比較実験の図（同化手法と、データから学習する手法）、手法の特徴のまとめ | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hrmsyk/da_methods/blob/main/notebooks/08_comparison.ipynb) |
 
 ## 解説ドキュメント
 
-各モデルと同化手法の元になる数式と参考文献は [docs/](docs/README.md) にまとめています（[モデルと双子実験](docs/01_models.md)、[変分法](docs/02_variational.md)、[カルマンフィルタ系](docs/03_kalman.md)、[粒子フィルタ](docs/04_particle_filter.md)、[新しい手法](docs/05_new_methods.md)、[データから学習する手法](docs/06_data_driven.md)、[条件を外した手法](docs/07_extended_methods.md)、[参考文献](docs/references.md)）。
+各モデルと同化手法の元になる数式と参考文献は [docs/](docs/README.md) にまとめています（[モデルと双子実験](docs/01_models.md)、[変分法](docs/02_variational.md)、[カルマンフィルタ系](docs/03_kalman.md)、[粒子フィルタ](docs/04_particle_filter.md)、[新しい手法](docs/05_new_methods.md)、[データから学習する手法](docs/06_data_driven.md)、[条件を外した手法](docs/07_extended_methods.md)、[アトラクタの制約を使う手法](docs/08_attractor.md)、[参考文献](docs/references.md)）。
 
 ## インストール
 
@@ -166,6 +167,33 @@ f = train_forecaster(ESN(), X, dt; physics=Lorenz63(ρ=29.4))
 
 ニューラルネットは Flux.jl などを使わずに書いてあるので、Colab でも追加のインストールは要りません。
 
+## アトラクタの制約を使う手法
+
+カオス系の解は、状態空間のごく一部（アトラクタ）にしか存在しません。このことを明示的に使う手法です（[解説](docs/08_attractor.md)）。
+
+| 手法 | コンストラクタ | 内容 |
+|---|---|---|
+| EKF-AUS | `EKF_AUS(; m=2, inflation=1.0)` | 誤差が成長する `m` 本の方向だけで解析する EKF（Trevisan & Palatella 2011）。`m` の目安は `lyapunov_spectrum(model)` の非負の指数の数 |
+| 解析値の射影 | `ProjectedDA(method, lib)` | 解析値を、過去の軌道の標本 `lib = AttractorLibrary(model)` から作る局所的な接平面へ引き戻す |
+| 予測値の射影 | `ProjectedForecaster(f, lib)` | 学習した予測モデル `f` の予測値を 1 ステップごとに引き戻す |
+| 低次元の座標での ETKF | `LatentETKF(ae; m=10, inflation=1.0)` | オートエンコーダ `ae = train_autoencoder(Autoencoder(latent=2), model)` で圧縮した座標の中で解析する（Peyron et al. 2021） |
+
+```julia
+λ = lyapunov_spectrum(Lorenz96())              # リヤプノフ指数（正のものが 13 本、ほぼ 0 が 1 本）
+kaplan_yorke_dimension(λ)                       # アトラクタの次元（約 27）
+
+lib = AttractorLibrary(m; nsamples=20000)      # Lorenz-63 のアトラクタの標本
+res = assimilate(ProjectedDA(ThreeDVar(0.02climatology_cov(m)), lib), exp)
+```
+
+![AUS](figures/fig_attractor_aus.png)
+
+**図**：Lorenz-96 のリヤプノフ指数（左）と、使う方向の数を変えたときの調整済み RMSE（中：EKF-AUS、右：ETKF、5 シード平均、観測誤差で割った値）。破線は、誤差が成長する方向 13 本と中立な方向 1 本を合わせた 14。
+
+- 同化に必要な方向の数は、状態の次元（40）ではなく、誤差が成長する方向と中立な方向の数（14）でほぼ決まる。観測誤差が 0.01 のとき、EKF-AUS は 14 方向、ETKF は 15 メンバーで安定した。観測誤差が 1 では、EKF と同じ精度になるのに 20 方向が必要だった。
+- 解析値のアトラクタへの射影は、ほとんど効果がない（3D-Var で RMSE が最大約 1% 下がるだけで、ETKF では改善しない）。アトラクタに垂直な誤差はモデル自身が消すので、取り除けるものが残っていないためである。学習データが短いアナログ法の予測では、発散を防げる。
+- オートエンコーダは Lorenz-63 を 2 個の数に圧縮できる（復元誤差 0.22、PCA は 1.68）が、その座標での ETKF は、もとの空間の ETKF より誤差が大きい（0.52 対 0.26）。Lorenz-96 では、アトラクタの次元に近い 28 次元でも大きな復元誤差が残る。
+
 ## 比較実験
 
 ```sh
@@ -174,6 +202,8 @@ julia --project=scripts -t auto scripts/experiments.jl   # 約 40 分（4 スレ
 julia --project=scripts -t auto scripts/forecast_experiments.jl   # 約 30 分（4 スレッド）。予測手法の比較（図 7, 8）
 julia --project=scripts -t auto scripts/extended_experiments.jl  # 条件を外した比較（図 9〜12）
 julia --project=scripts scripts/figures.jl               # figures/*.png を出力（FIG_FORMAT=pdf で PDF）
+julia --project=scripts -t auto scripts/attractor_experiments.jl   # 約 25 分（4 スレッド）。アトラクタの制約を使う手法の比較
+julia --project=scripts scripts/attractor_figures.jl     # figures/fig_attractor_*.png を出力
 ```
 
 **設定**：dt = 0.01、観測間隔 8 ステップ（0.08 時間単位）、x, y, z をすべて観測、観測誤差 σₒ = √2、
@@ -334,6 +364,7 @@ src/
   metrics.jl           RMSE・スプレッド
   methods/             同化手法
   forecast/            データから学習する予測手法（時系列解析、RC、ニューラルネット）と ETKF への組み込み
+  attractor/           アトラクタの制約を使う手法（リヤプノフ指数、AUS、射影、オートエンコーダ）
 ext/                   拡張モジュール：SciMLSensitivity + Zygote による 4D-Var 勾配（L63 のみ）、Plots による作図関数
 scripts/               比較実験（experiments.jl、forecast_experiments.jl、extended_experiments.jl）と作図（figures.jl）。Plots.jl を使う別環境
 scripts/viz/           比較ビューアのデータを作るスクリプト

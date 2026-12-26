@@ -46,6 +46,10 @@ include("forecast/reservoir.jl")
 include("forecast/neural.jl")
 include("forecast/da.jl")
 include("forecast/noisy.jl")
+include("attractor/lyapunov.jl")
+include("attractor/aus.jl")
+include("attractor/projection.jl")
+include("attractor/autoencoder.jl")
 include("viz.jl")
 
 # モデル
@@ -67,6 +71,10 @@ export ReservoirObserver, TrainedReservoir, train_reservoir, conditional_lyapuno
 export ForecastMethod, Forecaster, train_forecaster, forecast_skill, ForecasterETKF
 export AR, VAR, NVAR, Analog, ESN, MLP, LSTM, RandomFeatures
 export train_forecaster_iterative, train_forecaster_rafda, smooth_observations
+# アトラクタの制約を使う手法
+export lyapunov_spectrum, kaplan_yorke_dimension, EKF_AUS
+export AttractorLibrary, project, attractor_distance, ProjectedDA, ProjectedForecaster
+export Autoencoder, TrainedAutoencoder, train_autoencoder, encode, decode, reconstruct, LatentETKF
 # 比較・可視化（作図関数は `using Plots` で有効になる）
 export compare, summary_table, observed_vars, obs_times, model_times
 export plot_timeseries, plot_error, plot_phase, plot_hovmoller, plot_summary, plot_dashboard, method_color, set_plot_language
